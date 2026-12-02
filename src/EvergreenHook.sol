@@ -32,6 +32,10 @@ import {EvergreenStaking} from "./EvergreenStaking.sol";
 ///     earns on 50% of their shares; staking EVG raises that up to 100%, a max 2x boost.
 ///     The protocol takes no cut.
 ///
+///  3. Guarded launch: an optional cap on total shares. The pool's guardian can only raise or
+///     remove the cap, or give up the role. It can't lower the cap, pause, block withdrawals or
+///     touch funds.
+///
 /// @dev One hook = one pool. The pool key is fixed in the constructor. Direct liquidity is
 ///      disabled: all LPs go through `deposit` / `withdraw`. ERC20 pairs only (use WHYPE, not native HYPE).
 contract EvergreenHook is IHooks, IUnlockCallback {
@@ -53,6 +57,9 @@ contract EvergreenHook is IHooks, IUnlockCallback {
     error InsufficientShares();
     error Slippage();
     error NoRebalanceNeeded();
+    error CapExceeded();
+    error NotGuardian();
+    error CapCanOnlyRise();
 
     event Deposit(address indexed user, uint256 shares, uint256 amount0, uint256 amount1);
     event Withdraw(address indexed user, uint256 shares, uint256 amount0, uint256 amount1);
@@ -60,6 +67,8 @@ contract EvergreenHook is IHooks, IUnlockCallback {
     event FeesCollected(uint256 amount0, uint256 amount1);
     event FeesClaimed(address indexed user, uint256 amount0, uint256 amount1);
     event BoostUpdated(address indexed user, uint256 workingBalance);
+    event CapRaised(uint256 newCap);
+    event GuardianRenounced();
 
     // ----------------------------------------------------------------------------------------------
     // Constants & immutables
@@ -97,6 +106,11 @@ contract EvergreenHook is IHooks, IUnlockCallback {
     uint256 public totalShares;
     mapping(address => uint256) public sharesOf;
 
+    /// @notice Max `totalShares` (0 = no cap). Shares are liquidity units, so the cap doesn't drift with price.
+    uint256 public shareCap;
+    /// @notice Can only raise or remove `shareCap` (address(0) once renounced).
+    address public guardian;
+
     // Boosted fee accounting (Curve-style working balances + per-unit accumulators).
     uint256 public totalWorking;
     mapping(address => uint256) public workingOf;
@@ -129,7 +143,9 @@ contract EvergreenHook is IHooks, IUnlockCallback {
         Currency _currency1,
         uint24 _fee,
         int24 _tickSpacing,
-        int24 _halfWidth
+        int24 _halfWidth,
+        address _guardian,
+        uint256 _shareCap
     ) {
         if (_currency0.isAddressZero()) revert NativeNotSupported();
         if (_halfWidth <= 0 || _halfWidth % _tickSpacing != 0) revert BadWidth();
@@ -140,6 +156,8 @@ contract EvergreenHook is IHooks, IUnlockCallback {
         fee = _fee;
         tickSpacing = _tickSpacing;
         halfWidth = _halfWidth;
+        guardian = _guardian;
+        shareCap = _shareCap;
         poolId = PoolId.wrap(keccak256(abi.encode(_currency0, _currency1, _fee, _tickSpacing, address(this))));
         Hooks.validateHookPermissions(IHooks(address(this)), getHookPermissions());
     }
@@ -208,6 +226,25 @@ contract EvergreenHook is IHooks, IUnlockCallback {
     function rebalance() external {
         if (!_rebalanceDue()) revert NoRebalanceNeeded();
         poolManager.unlock(abi.encode(Action.Rebalance, address(0), 0, 0, 0));
+    }
+
+    // ==============================================================================================
+    // Guarded launch
+    // ==============================================================================================
+
+    /// @notice Raise the share cap, or pass 0 to remove it. The cap can never be lowered.
+    function raiseCap(uint256 newCap) external {
+        if (msg.sender != guardian) revert NotGuardian();
+        if (shareCap == 0 || (newCap != 0 && newCap <= shareCap)) revert CapCanOnlyRise();
+        shareCap = newCap;
+        emit CapRaised(newCap);
+    }
+
+    /// @notice Give up the guardian role for good. The current cap then stays fixed.
+    function renounceGuardian() external {
+        if (msg.sender != guardian) revert NotGuardian();
+        guardian = address(0);
+        emit GuardianRenounced();
     }
 
     // ==============================================================================================
@@ -356,6 +393,7 @@ contract EvergreenHook is IHooks, IUnlockCallback {
         }
 
         if (pay0 > max0 || pay1 > max1 || shares < minShares) revert Slippage();
+        if (shareCap != 0 && totalShares + shares > shareCap) revert CapExceeded();
 
         _checkpoint(user);
         sharesOf[user] += shares;

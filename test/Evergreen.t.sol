@@ -45,7 +45,7 @@ contract EvergreenTest is Test, Deployers {
         address hookAddr = address(flags | (uint160(0x4444) << 144));
         deployCodeTo(
             "EvergreenHook.sol:EvergreenHook",
-            abi.encode(manager, staking, currency0, currency1, FEE, SPACING, HALF_WIDTH),
+            abi.encode(manager, staking, currency0, currency1, FEE, SPACING, HALF_WIDTH, address(this), uint256(0)),
             hookAddr
         );
         hook = EvergreenHook(hookAddr);
@@ -125,6 +125,94 @@ contract EvergreenTest is Test, Deployers {
         uint256 s1 = _deposit(alice, 100 ether);
         uint256 s2 = _deposit(bob, 100 ether);
         assertApproxEqRel(s2, s1, 1e15, "same deposit, ~same shares");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // guarded launch
+    // ---------------------------------------------------------------------------------------------
+
+    /// Another pool on the same tokens whose hook has a share cap. This contract is its guardian.
+    /// `tag` picks the hook address, so one test can open several capped pools.
+    function _cappedHook(uint256 cap, uint160 tag) internal returns (EvergreenHook h) {
+        uint160 flags = uint160(
+            Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.BEFORE_SWAP_FLAG
+                | Hooks.AFTER_SWAP_FLAG
+        );
+        address addr = address(flags | (tag << 144));
+        deployCodeTo(
+            "EvergreenHook.sol:EvergreenHook",
+            abi.encode(manager, staking, currency0, currency1, FEE, SPACING, HALF_WIDTH, address(this), cap),
+            addr
+        );
+        h = EvergreenHook(addr);
+        manager.initialize(PoolKey(currency0, currency1, FEE, SPACING, IHooks(addr)), SQRT_PRICE_1_1);
+        address[2] memory users = [alice, bob];
+        for (uint256 i; i < 2; i++) {
+            vm.startPrank(users[i]);
+            MockERC20(Currency.unwrap(currency0)).approve(addr, type(uint256).max);
+            MockERC20(Currency.unwrap(currency1)).approve(addr, type(uint256).max);
+            vm.stopPrank();
+        }
+    }
+
+    function test_NoCapByDefault() public {
+        assertEq(hook.shareCap(), 0);
+        _deposit(alice, 100_000 ether);
+    }
+
+    function test_CapBlocksDepositsPastIt() public {
+        EvergreenHook h = _cappedHook(0, 0x5555);
+        vm.prank(alice);
+        (uint256 s,,) = h.deposit(100 ether, 100 ether, 0);
+        uint256 cap = s + h.MIN_SHARES() + s / 2; // room for about half another deposit
+
+        h = _cappedHook(cap, 0x6666);
+        vm.prank(alice);
+        h.deposit(100 ether, 100 ether, 0);
+        vm.prank(bob);
+        vm.expectRevert(EvergreenHook.CapExceeded.selector);
+        h.deposit(100 ether, 100 ether, 0);
+        vm.prank(bob);
+        h.deposit(40 ether, 40 ether, 0); // a smaller deposit still fits
+        assertLe(h.totalShares(), cap);
+    }
+
+    function test_GuardianCanOnlyRaiseOrRemoveCap() public {
+        EvergreenHook h = _cappedHook(1e20, 0x5555);
+        vm.expectRevert(EvergreenHook.CapCanOnlyRise.selector);
+        h.raiseCap(1e19);
+        vm.expectRevert(EvergreenHook.CapCanOnlyRise.selector);
+        h.raiseCap(1e20);
+        h.raiseCap(2e20);
+        assertEq(h.shareCap(), 2e20);
+        h.raiseCap(0);
+        assertEq(h.shareCap(), 0, "cap removed");
+        vm.expectRevert(EvergreenHook.CapCanOnlyRise.selector);
+        h.raiseCap(5e20); // once removed, it can't come back
+    }
+
+    function test_OnlyGuardianControlsCap() public {
+        EvergreenHook h = _cappedHook(1e20, 0x5555);
+        vm.prank(alice);
+        vm.expectRevert(EvergreenHook.NotGuardian.selector);
+        h.raiseCap(2e20);
+        vm.prank(alice);
+        vm.expectRevert(EvergreenHook.NotGuardian.selector);
+        h.renounceGuardian();
+        h.renounceGuardian();
+        assertEq(h.guardian(), address(0));
+        vm.expectRevert(EvergreenHook.NotGuardian.selector);
+        h.raiseCap(2e20);
+    }
+
+    function test_CapNeverBlocksWithdraw() public {
+        EvergreenHook h = _cappedHook(type(uint128).max, 0x5555);
+        vm.prank(alice);
+        (uint256 s,,) = h.deposit(100 ether, 100 ether, 0);
+        h.renounceGuardian();
+        vm.prank(alice);
+        h.withdraw(s, 0, 0);
+        assertEq(h.sharesOf(alice), 0);
     }
 
     function test_DepositSlippageReverts() public {

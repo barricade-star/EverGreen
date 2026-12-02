@@ -66,6 +66,13 @@ contract ForkRehearsal is Test {
         vm.setEnv("TOKEN_A", vm.toString(whype));
         vm.setEnv("TOKEN_B", vm.toString(tokenB));
         vm.setEnv("INITIAL_TICK", "0");
+        // deploy-mainnet.ps1 runs this with the real pool's settings in the environment, so pin all of them.
+        vm.setEnv("FEE", "3000");
+        vm.setEnv("TICK_SPACING", "60");
+        vm.setEnv("HALF_WIDTH", "600");
+        vm.setEnv("CAP_TOKEN0", "0");
+        vm.setEnv("SHARE_CAP", "0");
+        vm.setEnv("GUARDIAN", vm.toString(address(this)));
         g = gasleft();
         EvergreenHook hook = new CreatePool().run();
         console.log("CreatePool gas  ", g - gasleft());

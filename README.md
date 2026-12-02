@@ -79,7 +79,8 @@ FACTORY=<from above> TOKEN_A=<..> TOKEN_B=<..> forge script script/CreatePool.s.
 
 ### Elysium
 
-Verified on-chain on 2026-11-30 over the public RPC:
+Verified on-chain on 2026-11-30 over the public RPC. The mainnet PoolManager was re-checked on
+2026-12-01 against [Uniswap's v4 deployment list](https://developers.uniswap.org/docs/protocols/v4/deployments).
 
 | | Mainnet | Testnet |
 |---|---|---|
@@ -99,18 +100,22 @@ the addresses to `deployments/testnet.json` and points `web/config.js` at testne
 the real Uniswap PoolManager and the real WHYPE, then runs the whole flow: deploy, create pool,
 deposit, trade, re-center, stake, claim and withdraw.
 
-1. Store the deployer key in an encrypted Foundry keystore. Never put it in a file or on the command line:
-   `cast wallet import evg-deployer --interactive`
-2. Set `ELYSIUM_RPC_URL` and confirm the chain with `cast chain-id --rpc-url elysium`. Public
-   sources disagree on Elysium's chain ID, so check Kinetiq's docs.
-3. Find the **Uniswap v4 PoolManager address on Elysium** from Uniswap's or Kinetiq's official
-   deployment list, then check it with `cast code <address> --rpc-url elysium`.
-4. Make sure the standard CREATE2 deployer `0x4e59b44847b379578588920ca78fbf26c0b4956c` exists
-   on Elysium (`cast code ...`). Forge uses it for scripts.
-5. Rehearse without `--broadcast` first (a simulation only), then run:
-   `forge script script/DeployCore.s.sol --rpc-url elysium --account evg-deployer --broadcast`
-   `forge script script/CreatePool.s.sol --rpc-url elysium --account evg-deployer --broadcast`
-6. Use **WHYPE**, not native HYPE. The hook supports ERC20 pairs only.
+**Mainnet:** `deploy-mainnet.ps1` checks the chain, the PoolManager and your gas balance, simulates
+everything against live mainnet (including the fork rehearsal), then asks you to type `DEPLOY`.
+It deploys the core contracts and, optionally, a first **guarded** pool against WHYPE, verifies
+the source on the Elysium explorer, and saves the addresses to `deployments/mainnet.json`.
+
+1. Use a fresh deployer key whose password only you know (or a hardware wallet). Never keep the
+   password in a file for mainnet: `cast wallet import evg-mainnet --interactive`
+2. Simulate (sends nothing):
+   `powershell -ExecutionPolicy Bypass -File .\deploy-mainnet.ps1 -Account evg-mainnet -DryRun`
+3. Deploy core + a first pool capped at ~5 WHYPE, priced at the live market rate:
+   `powershell -ExecutionPolicy Bypass -File .\deploy-mainnet.ps1 -Account evg-mainnet -PairToken 0x... -Price <PAIR per WHYPE> -CapWhype 5`
+4. Use **WHYPE**, not native HYPE. The hook supports ERC20 pairs only.
+
+**Guarded launch.** Each pool can have a share cap. Its guardian (the deployer by default) can call
+`raiseCap(newCap)` to raise it, `raiseCap(0)` to remove it, or `renounceGuardian()`. The guardian
+can't lower the cap, pause the pool, block withdrawals or touch funds.
 
 ## LP web page (`web/`)
 

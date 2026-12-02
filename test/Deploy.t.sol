@@ -61,6 +61,32 @@ contract DeployScriptsTest is Test, Deployers {
         assertGt(shares, 0);
         assertEq(hook.baseLower(), -1800);
         assertEq(hook.baseUpper(), -540);
+        assertEq(hook.shareCap(), 0, "no cap unless asked");
+
+        // Guarded launch through the script: ~150 token0 (plus matching token1) fits, 250 doesn't.
+        // Runs in this test because env vars are shared across parallel tests.
+        address guardian = makeAddr("guardian");
+        vm.setEnv("GUARDIAN", vm.toString(guardian));
+        vm.setEnv("CAP_TOKEN0", "150000000000000000000");
+        vm.setEnv("FEE", "10000");
+        vm.setEnv("TICK_SPACING", "200");
+        vm.setEnv("HALF_WIDTH", "600");
+        vm.setEnv("INITIAL_TICK", "0");
+        EvergreenHook capped = new CreatePool().run();
+        vm.setEnv("CAP_TOKEN0", "0");
+        vm.setEnv("FEE", "3000");
+        vm.setEnv("TICK_SPACING", "60");
+        assertEq(capped.guardian(), guardian);
+        assertGt(capped.shareCap(), 0);
+
+        vm.startPrank(lp);
+        MockERC20(Currency.unwrap(currency0)).approve(address(capped), type(uint256).max);
+        MockERC20(Currency.unwrap(currency1)).approve(address(capped), type(uint256).max);
+        capped.deposit(100 ether, 100 ether, 0);
+        vm.expectRevert(EvergreenHook.CapExceeded.selector);
+        capped.deposit(100 ether, 100 ether, 0);
+        capped.deposit(40 ether, 40 ether, 0);
+        vm.stopPrank();
     }
 
     function test_DeployCoreRejectsMissingPoolManager() public {

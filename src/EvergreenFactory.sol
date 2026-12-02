@@ -12,6 +12,8 @@ import {EvergreenStaking} from "./EvergreenStaking.sol";
 /// @title EvergreenFactory
 /// @notice Anyone can launch an Evergreen pool: deploys the hook with CREATE2 and initializes the
 ///         Uniswap v4 pool in the same transaction, so no one can initialize it at a bad price first.
+///         The caller picks the pool's guardian and share cap (see EvergreenHook "Guarded launch").
+///         A guardian can only loosen the cap, so naming any address is harmless to LPs.
 /// @dev The salt must be mined off-chain (see script/HookMiner.sol) so the hook's address carries
 ///      the permission bits in `HOOK_FLAGS`. The hook's constructor rejects any other address.
 contract EvergreenFactory {
@@ -48,9 +50,13 @@ contract EvergreenFactory {
         uint24 fee,
         int24 tickSpacing,
         int24 halfWidth,
-        uint160 sqrtPriceX96
+        uint160 sqrtPriceX96,
+        address guardian,
+        uint256 shareCap
     ) external returns (EvergreenHook hook, PoolId poolId) {
-        hook = new EvergreenHook{salt: salt}(poolManager, staking, currency0, currency1, fee, tickSpacing, halfWidth);
+        hook = new EvergreenHook{salt: salt}(
+            poolManager, staking, currency0, currency1, fee, tickSpacing, halfWidth, guardian, shareCap
+        );
         PoolKey memory key = hook.poolKey();
         poolManager.initialize(key, sqrtPriceX96);
 
@@ -61,14 +67,18 @@ contract EvergreenFactory {
     }
 
     /// @notice The exact init code `createPool` deploys. Hash it to mine a salt.
-    function hookInitCode(Currency currency0, Currency currency1, uint24 fee, int24 tickSpacing, int24 halfWidth)
-        external
-        view
-        returns (bytes memory)
-    {
+    function hookInitCode(
+        Currency currency0,
+        Currency currency1,
+        uint24 fee,
+        int24 tickSpacing,
+        int24 halfWidth,
+        address guardian,
+        uint256 shareCap
+    ) external view returns (bytes memory) {
         return abi.encodePacked(
             type(EvergreenHook).creationCode,
-            abi.encode(poolManager, staking, currency0, currency1, fee, tickSpacing, halfWidth)
+            abi.encode(poolManager, staking, currency0, currency1, fee, tickSpacing, halfWidth, guardian, shareCap)
         );
     }
 
