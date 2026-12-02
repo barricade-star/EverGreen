@@ -294,7 +294,7 @@ contract EvergreenTest is Test, Deployers {
         staking.requestUnstake(500 ether);
         vm.expectRevert(EvergreenStaking.NotReady.selector);
         staking.withdraw();
-        vm.warp(block.timestamp + 7 days);
+        vm.warp(vm.getBlockTimestamp() + 7 days);
         staking.withdraw();
         vm.stopPrank();
         assertEq(evg.balanceOf(bob), 1_000 ether);

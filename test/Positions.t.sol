@@ -275,12 +275,12 @@ contract PositionsTest is Test, Deployers {
         (int24 lower,) = pos.span(id);
         _swapTo(key, lower - 240); // well below the whole ladder
         pos.mark(id);
-        vm.warp(block.timestamp + 30 minutes);
+        vm.warp(vm.getBlockTimestamp() + 30 minutes);
         vm.prank(keeper);
         vm.expectRevert(EvergreenPositions.NotDue.selector);
         pos.reshape(id);
 
-        vm.warp(block.timestamp + 31 minutes);
+        vm.warp(vm.getBlockTimestamp() + 31 minutes);
         int24 oldAnchor = pos.positions(id).anchor;
         vm.prank(keeper);
         pos.reshape(id);
@@ -309,7 +309,7 @@ contract PositionsTest is Test, Deployers {
         (int24 lower,) = pos.span(id);
         _swapTo(key, lower - 240);
         pos.mark(id);
-        vm.warp(block.timestamp + 30 days);
+        vm.warp(vm.getBlockTimestamp() + 30 days);
         vm.prank(keeper);
         vm.expectRevert(EvergreenPositions.NotDue.selector);
         pos.reshape(id);
