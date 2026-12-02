@@ -297,10 +297,14 @@ contract PositionsTest is Test, Deployers {
         uint256 id = _mint(alice, _params(key, EvergreenPositions.Shape.SPOT, 3, 3, 5 ether, 5 ether));
         (int24 lower,) = pos.span(id);
         int24 start = _tick(key);
+        assertFalse(pos.needsMark(id), "in range, clock not running");
         _swapTo(key, lower - 240);
+        assertTrue(pos.needsMark(id), "out of range, clock should start");
         pos.mark(id);
+        assertFalse(pos.needsMark(id));
         assertGt(pos.positions(id).outSince, 0);
         _swapTo(key, start);
+        assertTrue(pos.needsMark(id), "back in range, clock should clear");
         pos.mark(id);
         assertEq(pos.positions(id).outSince, 0, "clock reset once back in range");
     }

@@ -282,6 +282,15 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         }
     }
 
+    /// @notice True when an auto-trail position's out-of-range clock should be started or cleared,
+    ///         i.e. when calling `mark(id)` would change something. For bots.
+    function needsMark(uint256 id) external view returns (bool) {
+        Position storage pos = _positions[id];
+        if (pos.wait == 0 || _ownerOf(id) == address(0)) return false;
+        bool inside = _inRange(pos);
+        return inside ? pos.outSince != 0 : pos.outSince == 0;
+    }
+
     /// @notice Whole ladder span [lower, upper).
     function span(uint256 id) public view returns (int24 lower, int24 upper) {
         Position storage pos = _positions[id];
