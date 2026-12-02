@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evergreen: liquidity that keeps itself in range</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #070d0b;
+    --bg-2: #0b1411;
+    --panel: #0f1916;
+    --panel-2: #14211d;
+    --panel-3: #1a2a25;
+    --line: #1f312b;
+    --line-2: #2a4239;
+    --text: #e8f2ec;
+    --muted: #87a096;
+    --faint: #5c746a;
+    --green: #3ddc84;
+    --green-2: #7af0b0;
+    --green-dim: #1f6b45;
+    --green-soft: rgba(61, 220, 132, 0.10);
+    --green-glow: rgba(61, 220, 132, 0.18);
+    --amber: #f2b84b;
+    --amber-soft: rgba(242, 184, 75, 0.12);
+    --red: #ff6b6b;
+    --red-soft: rgba(255, 107, 107, 0.12);
+    --radius: 18px;
+    --radius-sm: 12px;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --display: "Space Grotesk", Inter, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(900px 480px at 15% -10%, rgba(61, 220, 132, 0.13), transparent 60%),
+      radial-gradient(700px 420px at 95% 8%, rgba(31, 107, 69, 0.22), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  a { color: var(--green); text-decoration: none; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+
+  /* ---------- status ticker (Montra-style) */
+  .ticker { border-bottom: 1px solid var(--line); background: rgba(7, 13, 11, 0.8); font-size: 12px; color: var(--muted); }
+  .ticker .wrap { display: flex; gap: 22px; align-items: center; height: 34px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .ticker .wrap::-webkit-scrollbar { display: none; }
+  .ticker b { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 11.5px; }
+  .ticker .sep { width: 1px; height: 12px; background: var(--line-2); flex: none; }
+  .live { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-weight: 600; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 var(--green-glow); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.5); } 70% { box-shadow: 0 0 0 7px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
+
+  /* ---------- nav */
+  header { position: sticky; top: 0; z-index: 6; background: rgba(7, 13, 11, 0.78); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 19px/1 var(--display); letter-spacing: -0.02em; color: var(--text); }
+  .brand-mark { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #143d29, #0c2219); border: 1px solid var(--line-2); box-shadow: 0 0 24px rgba(61,220,132,.18); }
+  nav.links { display: flex; gap: 4px; }
+  nav.links a { color: var(--muted); font-size: 14px; font-weight: 500; padding: 8px 12px; border-radius: 10px; }
+  nav.links a:hover { color: var(--text); background: var(--panel-2); }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; background: var(--bg-2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* ---------- hero (Kinetiq-style glow + stat strip) */
+  .hero { padding: 64px 0 36px; position: relative; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--green); background: var(--green-soft); border: 1px solid rgba(61,220,132,.22); padding: 6px 12px; border-radius: 999px; }
+  .hero h1 { font: 700 clamp(36px, 6vw, 64px)/1.02 var(--display); letter-spacing: -0.035em; margin: 18px 0 16px; max-width: 820px; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--green), var(--green-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { color: var(--muted); font-size: 18px; max-width: 600px; margin: 0 0 28px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 48px; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(20,33,29,.7), rgba(15,25,22,.7)); overflow: hidden; }
+  .stat-strip > div { padding: 20px 22px; border-right: 1px solid var(--line); min-width: 0; }
+  .stat-strip > div:last-child { border-right: 0; }
+  .stat-strip .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+  .stat-strip .v { font: 600 28px/1.2 var(--display); letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .stat-strip .v.g { color: var(--green); }
+  .stat-strip .s { font-size: 12px; color: var(--faint); margin-top: 2px; }
+
+  /* ---------- sections */
+  section.block { padding: 36px 0; }
+  .sec-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .sec-head h2 { font: 600 26px/1.15 var(--display); letter-spacing: -0.02em; margin: 0; }
+  .sec-head p { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+
+  /* ---------- pool table (Montra-style) */
+  .table-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .chips { display: flex; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .chip { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; }
+  .chip.active { color: var(--text); background: var(--panel-3); border-color: var(--line-2); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); font-weight: 600; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  td { padding: 14px 16px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  tbody tr { cursor: pointer; transition: background .12s; }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody tr.sel { background: linear-gradient(90deg, var(--green-soft), transparent 70%); box-shadow: inset 3px 0 0 var(--green); }
+  tbody tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; }
+  .tok { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .tok-icons { display: flex; }
+  .tok-icons span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #06140d; border: 2px solid var(--panel); }
+  .tok-icons span + span { margin-left: -8px; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--panel-3); color: var(--muted); white-space: nowrap; }
+  .tag.g { background: var(--green-soft); color: var(--green); }
+  .col-hide { }
+
+  /* ---------- app grid */
+  select, input { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; outline: none; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .card { background: linear-gradient(180deg, rgba(20,33,29,.55), rgba(15,25,22,.9)); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; position: relative; }
+  .card + .card { margin-top: 20px; }
+  .card.glow { box-shadow: 0 0 0 1px rgba(61,220,132,.06), 0 30px 80px -40px rgba(61,220,132,.35); }
+  .card h3 { margin: 0 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .sticky { position: sticky; top: 84px; }
+  .pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .pair-name { font: 700 26px/1.1 var(--display); letter-spacing: -0.02em; }
+  .pair-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.in { background: var(--green-soft); color: var(--green); }
+  .badge.out { background: var(--amber-soft); color: var(--amber); }
+  .price { margin: 20px 0 4px; font-size: 15px; color: var(--muted); }
+  .price b { font: 600 24px var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+  .range { position: relative; height: 62px; margin: 22px 0 8px; }
+  .track { position: absolute; left: 0; right: 0; top: 26px; height: 12px; border-radius: 6px; background: var(--panel-3); }
+  .seg { position: absolute; top: 26px; height: 12px; border-radius: 6px; transition: left .4s, width .4s; }
+  .seg.base { background: linear-gradient(90deg, var(--green-dim), var(--green), var(--green-dim)); box-shadow: 0 0 18px rgba(61,220,132,.35); }
+  .seg.limit { background: repeating-linear-gradient(45deg, var(--green-dim), var(--green-dim) 4px, #194a33 4px, #194a33 8px); }
+  .marker { position: absolute; top: 12px; width: 2px; height: 40px; background: var(--text); border-radius: 2px; transition: left .4s; }
+  .marker span { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: #06140d; background: var(--text); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+  .range-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 12px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 8px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 13px 14px; min-width: 0; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin-top: 2px; }
+  .stat .v small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); }
+  .boost { margin-top: 18px; padding: 16px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--line); }
+  .boost-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .boost-x { font: 700 30px var(--display); color: var(--green); font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(61,220,132,.35); }
+  .meter { height: 8px; background: var(--panel-3); border-radius: 6px; overflow: hidden; margin: 10px 0 8px; }
+  .meter > div { height: 100%; background: linear-gradient(90deg, var(--green-dim), var(--green), var(--green-2)); width: 0; transition: width .5s; }
+  .meter-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); font-family: var(--mono); margin-bottom: 8px; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .hint b { color: var(--text); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; background: var(--green); color: #04120a; transition: filter .15s, opacity .15s, transform .05s, box-shadow .15s; }
+  button:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 0 24px rgba(61,220,132,.3); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { background: var(--panel-3); color: var(--faint); cursor: not-allowed; box-shadow: none; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); }
+  button.ghost:hover:not(:disabled) { border-color: var(--green-dim); box-shadow: none; background: var(--panel-2); }
+  button.ghost:disabled { background: transparent; opacity: .5; }
+  button.lg { padding: 13px 22px; font-size: 15px; }
+  button.full { width: 100%; padding: 14px; margin-top: 16px; font-size: 15px; }
+  #connectBtn { white-space: nowrap; }
+
+  .tabs { display: flex; gap: 4px; background: var(--bg-2); border: 1px solid var(--line); padding: 4px; border-radius: 14px; margin-bottom: 20px; }
+  .tabs button { flex: 1; background: transparent; color: var(--muted); padding: 9px; border-radius: 10px; }
+  .tabs button:hover:not(:disabled) { box-shadow: none; color: var(--text); }
+  .tabs button.active { background: var(--panel-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .field { margin-bottom: 8px; }
+  .field-box { background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; transition: border-color .15s; }
+  .field-box:focus-within { border-color: var(--green-dim); box-shadow: 0 0 0 3px var(--green-soft); }
+  .field-top { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  .field-top a { color: var(--green); cursor: pointer; font-weight: 600; }
+  .input-wrap { display: flex; align-items: center; gap: 10px; }
+  .input-wrap input { flex: 1; border: 0; background: transparent; font: 600 24px var(--display); min-width: 0; padding: 2px 0; font-variant-numeric: tabular-nums; }
+  .input-wrap input:focus { box-shadow: none; }
+  .input-wrap .sym { padding: 6px 12px; color: var(--text); font-weight: 600; font-size: 14px; border-radius: 999px; background: var(--panel-3); border: 1px solid var(--line-2); white-space: nowrap; }
+  .plus { display: grid; place-items: center; margin: -4px 0; position: relative; z-index: 1; }
+  .plus span { width: 30px; height: 30px; border-radius: 10px; background: var(--panel-3); border: 3px solid var(--panel); display: grid; place-items: center; color: var(--muted); font-weight: 700; }
+  input[type=range] { width: 100%; padding: 0; accent-color: var(--green); background: none; border: 0; }
+  .pct-row { display: flex; gap: 6px; margin: 10px 0 16px; }
+  .pct-row button { flex: 1; padding: 7px; font-size: 13px; }
+  .note { font-size: 13px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin-top: 12px; }
+  .note.warn { color: var(--amber); background: var(--amber-soft); border-color: rgba(242,184,75,.25); }
+  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .kv:last-child { border-bottom: 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+
+  /* ---------- steps (Kinetiq numbered flow) */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .step .n { font: 600 13px var(--mono); color: var(--green); }
+  .step h4 { font: 600 18px/1.25 var(--display); margin: 10px 0 6px; letter-spacing: -0.01em; }
+  .step p { color: var(--muted); font-size: 14px; margin: 0; }
+
+  /* ---------- fee transparency (Ramses-style comparison) */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cmp { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .cmp.win { border-color: rgba(61,220,132,.35); background: linear-gradient(180deg, rgba(61,220,132,.07), var(--panel) 60%); }
+  .cmp .who { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .cmp .big { font: 700 34px/1.1 var(--display); margin: 8px 0 4px; letter-spacing: -0.02em; }
+  .cmp.win .big { color: var(--green); }
+  .splitbar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin: 14px 0 10px; background: var(--panel-3); }
+  .splitbar div { height: 100%; }
+  .cmp ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+  .cmp li { margin: 4px 0; }
+
+  /* ---------- contracts (Project Elysium "what it calls") */
+  .calls td, .calls th { padding: 12px 16px; }
+  .calls code { font: 12.5px var(--mono); color: var(--text); background: var(--panel-3); padding: 2px 7px; border-radius: 6px; }
+  .addr { font: 12.5px var(--mono); color: var(--green); }
+
+  /* ---------- FAQ */
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 18px; }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--green); font: 600 20px/1 var(--display); }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+
+  /* ---------- toasts with step tracker */
+  .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 10; max-width: 360px; }
+  .toast { background: var(--panel-2); border: 1px solid var(--line-2); border-left: 3px solid var(--muted); border-radius: 12px; padding: 12px 14px; font-size: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .toast.ok { border-left-color: var(--green); }
+  .toast.err { border-left-color: var(--red); }
+  .toast.pending { border-left-color: var(--amber); }
+  .toast ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+  .toast li { display: flex; align-items: center; gap: 8px; color: var(--faint); padding: 2px 0; }
+  .toast li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+  .toast li.now { color: var(--amber); }
+  .toast li.now::before { background: currentColor; animation: pulse 1.4s infinite; }
+  .toast li.done { color: var(--green); }
+  .toast li.done::before { background: currentColor; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 40px; }
+  footer .wrap { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 28px; padding-top: 36px; padding-bottom: 40px; font-size: 13px; }
+  footer h5 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  footer a { display: block; color: var(--faint); padding: 3px 0; }
+  footer a:hover { color: var(--text); }
+  footer .fine { color: var(--faint); max-width: 320px; margin-top: 12px; }
+
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .hidden { display: none !important; }
+
+  @media (max-width: 960px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .sticky { position: static; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    nav.links { display: none; }
+  }
+  @media (max-width: 720px) {
+    .wrap { padding: 0 16px; }
+    .stat-strip { grid-template-columns: 1fr 1fr; }
+    .stat-strip > div:nth-child(2) { border-right: 0; }
+    .stat-strip > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+    .compare { grid-template-columns: 1fr; }
+    .col-hide { display: none; }
+    footer .wrap { grid-template-columns: 1fr 1fr; }
+    .hero { padding-top: 40px; }
+  }
+  @media (max-width: 480px) {
+    #netPill { display: none; }
+    #connectBtn { padding: 8px 12px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    th, td { padding: 12px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ticker">
+  <div class="wrap">
+    <span class="live">Live</span>
+    <span>Network <b id="tkChain">–</b></span><span class="sep"></span>
+    <span>Block <b id="tkBlock">–</b></span><span class="sep"></span>
+    <span>Gas token <b id="tkGas">–</b></span><span class="sep"></span>
+    <span>Protocol fee <b>0%</b></span><span class="sep"></span>
+    <span>Max LP boost <b>2.00×</b></span><span class="sep"></span>
+    <span>Evergreen pools <b id="tkPools">–</b></span>
+  </div>
+</div>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 5 12h4l-4 6h6v4h2v-4h6l-4-6h4z" fill="#3ddc84"/></svg></span>
+      Evergreen
+    </a>
+    <nav class="links">
+      <a href="#pools">Pools</a>
+      <a href="#app">Earn</a>
+      <a href="#how">How it works</a>
+      <a href="#contracts">Contracts</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="header-right">
+      <span class="pill" id="netPill"><span class="dot" id="netDot"></span><span id="netName">Connecting…</span></span>
+      <button id="connectBtn">Connect wallet</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <div class="hero">
+      <span class="eyebrow">🌲 Uniswap v4 hook · Elysium</span>
+      <h1>Liquidity that <em>keeps itself</em> in range.</h1>
+      <p class="lead">Deposit once. Evergreen re-centers your liquidity when the price moves, so it keeps earning. Stake EVG to earn up to 2× more of the fees.</p>
+      <div class="cta-row">
+        <button class="lg" onclick="location.hash='#app'">Start earning</button>
+        <button class="lg ghost" onclick="location.hash='#how'">How it works</button>
+      </div>
+      <div class="stat-strip">
+        <div><div class="k">Evergreen pools</div><div class="v" id="hsPools">–</div><div class="s">Created by the factory</div></div>
+        <div><div class="k">EVG staked</div><div class="v" id="hsStaked">–</div><div class="s">Boosting LPs in every pool</div></div>
+        <div><div class="k">Protocol fee</div><div class="v g">0%</div><div class="s">All trading fees go to LPs</div></div>
+        <div><div class="k">Max fee boost</div><div class="v g">2.00×</div><div class="s">For EVG stakers</div></div>
+      </div>
+    </div>
+
+    <div id="noPools" class="card empty hidden">No Evergreen pools found. Check <span class="mono">web/config.js</span>, or create one with <span class="mono">script/CreatePool.s.sol</span>.</div>
+    <div id="configError" class="card empty hidden"></div>
+
+    <section class="block hidden" id="pools">
+      <div class="sec-head">
+        <div><h2>Pools</h2><p>Every pool runs the Evergreen hook. Pick one to deposit.</p></div>
+      </div>
+      <div class="table-card">
+        <div class="chips"><span class="chip active">All pools · <span id="poolCount">–</span></span><span class="hint" style="align-self:center">Every pool auto-ranges and is eligible for the EVG boost.</span></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Pool</th><th class="num">Fee</th><th class="num col-hide">Range</th><th class="num">Liquidity</th><th class="num">Status</th></tr></thead>
+            <tbody id="poolRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="block hidden" id="app" style="scroll-margin-top:80px">
+      <div class="grid">
+        <div>
+          <div class="card glow">
+            <div class="pair">
+              <div>
+                <div class="pair-name" id="pairName">–</div>
+                <div class="pair-sub" id="pairSub">–</div>
+              </div>
+              <span class="badge in" id="rangeBadge">–</span>
+            </div>
+
+            <div class="price" id="priceLine">–</div>
+
+            <div class="range" id="rangeViz">
+              <div class="track"></div>
+              <div class="seg limit" id="segLimit"></div>
+              <div class="seg base" id="segBase"></div>
+              <div class="marker" id="marker"><span>now</span></div>
+            </div>
+            <div class="range-labels"><span id="rangeLo">–</span><span id="rangeHi">–</span></div>
+            <div class="legend">
+              <span><i style="background:var(--green)"></i>Main range (both tokens)</span>
+              <span><i style="background:var(--green-dim)"></i>Leftover range (one token)</span>
+            </div>
+
+            <div id="rebalanceBox" class="note warn hidden">
+              The price left the range in an earlier block. The next trade re-centers it automatically, or you can do it now.
+              <div style="margin-top:8px"><button class="ghost" id="rebalanceBtn">Re-center now</button></div>
+            </div>
+
+            <div class="stats">
+              <div class="stat"><div class="k">Pool holds</div><div class="v" id="tvl0">–</div><div class="v" id="tvl1" style="font-size:14px;color:var(--muted)">–</div></div>
+              <div class="stat"><div class="k">Fee tier</div><div class="v" id="feeTier">–</div></div>
+              <div class="stat"><div class="k">Range width</div><div class="v" id="width">–</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Your position</h3>
+            <div id="posDisconnected" class="hint">Connect a wallet to see your position.</div>
+            <div id="posBody" class="hidden">
+              <div class="stats" style="margin-top:0">
+                <div class="stat"><div class="k">Share of pool</div><div class="v" id="posShare">–</div></div>
+                <div class="stat"><div class="k">Your liquidity</div><div class="v" id="posAmt">–</div></div>
+                <div class="stat"><div class="k">Fees to claim</div><div class="v" id="posFees">–</div></div>
+              </div>
+              <div class="boost">
+                <div class="boost-head">
+                  <span class="hint">Fee boost</span>
+                  <span class="boost-x" id="boostX">1.00×</span>
+                </div>
+                <div class="meter"><div id="boostMeter"></div></div>
+                <div class="meter-scale"><span>1.00×</span><span>1.50×</span><span>2.00×</span></div>
+                <div class="hint" id="boostHint">–</div>
+              </div>
+              <div class="row" style="margin-top:16px">
+                <button id="claimBtn">Claim fees</button>
+                <button class="ghost hidden" id="pokeBtn">Apply new boost</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sticky">
+          <div class="card">
+            <div class="tabs" role="tablist">
+              <button class="active" data-tab="deposit">Deposit</button>
+              <button data-tab="withdraw">Withdraw</button>
+              <button data-tab="stake">Stake EVG</button>
+            </div>
+
+            <div data-panel="deposit">
+              <div class="field field-box">
+                <div class="field-top"><span id="dep0Label">–</span><a id="dep0Max">Balance: –</a></div>
+                <div class="input-wrap"><input id="dep0" inputmode="decimal" placeholder="0.0" /><span class="sym" id="dep0Sym">–</span></div>
+              </div>
+              <div class="plus"><span>+</span></div>
+              <div class="field field-box">
+                <div class="field-top"><span id="dep1Label">–</span><a id="dep1Max">Balance: –</a></div>
+                <div class="input-wrap"><input id="dep1" inputmode="decimal" placeholder="0.0" /><span class="sym" id="dep1Sym">–</span></div>
+              </div>
+              <div class="note" id="depNote">Amounts are matched to the pool's current mix of tokens.</div>
+              <button class="full" id="depositBtn" disabled>Deposit</button>
+            </div>
+
+            <div data-panel="withdraw" class="hidden">
+              <div class="field-top"><span>Amount to withdraw</span><span id="wdPct" style="color:var(--text);font:600 18px var(--display)">50%</span></div>
+              <input type="range" id="wdSlider" min="1" max="100" value="50" />
+              <div class="pct-row">
+                <button class="ghost" data-pct="25">25%</button><button class="ghost" data-pct="50">50%</button>
+                <button class="ghost" data-pct="75">75%</button><button class="ghost" data-pct="100">Max</button>
+              </div>
+              <div class="kv"><span>You receive (estimated)</span><span id="wdOut">–</span></div>
+              <div class="kv"><span>Plus unclaimed fees</span><span id="wdFees">–</span></div>
+              <div class="note">Protected against price moves over 1% while your transaction is pending.</div>
+              <button class="full" id="withdrawBtn" disabled>Withdraw</button>
+            </div>
+
+            <div data-panel="stake" class="hidden">
+              <div class="kv"><span>Wallet</span><span id="evgBal">–</span></div>
+              <div class="kv"><span>Staked</span><span id="evgStaked">–</span></div>
+              <div class="kv"><span>Share of all staked EVG</span><span id="evgShare">–</span></div>
+              <div class="kv hidden" id="pendingRow"><span>Unstaking</span><span id="evgPending">–</span></div>
+              <div class="field field-box" style="margin-top:14px">
+                <div class="field-top"><span>Amount</span><a id="stakeMax">Max</a></div>
+                <div class="input-wrap"><input id="stakeAmt" inputmode="decimal" placeholder="0.0" /><span class="sym">EVG</span></div>
+              </div>
+              <div class="row" style="margin-top:12px">
+                <button id="stakeBtn" style="flex:1" disabled>Stake</button>
+                <button class="ghost" id="unstakeBtn" style="flex:1" disabled>Unstake</button>
+              </div>
+              <button class="ghost full hidden" id="claimUnstakedBtn">Withdraw unstaked EVG</button>
+              <div class="note">One stake boosts your liquidity in <b>every</b> Evergreen pool. Unstaking removes the boost right away, and the EVG unlocks after 7 days.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="how" style="scroll-margin-top:80px">
+      <div class="sec-head"><div><h2>How it works</h2><p>Four steps, no bots and no servers. Trades keep the pool in range.</p></div></div>
+      <div class="steps">
+        <div class="step"><div class="n">01</div><h4>Deposit both tokens</h4><p>Your liquidity joins the pool's shared position, centered on the current price.</p></div>
+        <div class="step"><div class="n">02</div><h4>Trades earn fees</h4><p>Every swap pays the pool's fee. 100% of it goes to LPs.</p></div>
+        <div class="step"><div class="n">03</div><h4>The pool re-centers</h4><p>When the price leaves the range, the first trade in the next block moves it back around the price.</p></div>
+        <div class="step"><div class="n">04</div><h4>Stake EVG for 2×</h4><p>Stakers earn a bigger share of fees, up to 2×, in every Evergreen pool at once.</p></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><div><h2>Where the fees go</h2><p>Example: $100,000 of trading fees in a volatile memecoin pool.</p></div></div>
+      <div class="compare">
+        <div class="cmp win">
+          <div class="who">Evergreen pool</div>
+          <div class="big">$100,000 to LPs</div>
+          <div class="hint">0% protocol fee · range never goes stale</div>
+          <div class="splitbar"><div style="width:100%;background:linear-gradient(90deg,var(--green-dim),var(--green))"></div></div>
+          <ul><li>Liquidity re-centers automatically, so it keeps earning</li><li>EVG stakers earn up to 2× their share</li><li>No keeper or manager takes a cut</li></ul>
+        </div>
+        <div class="cmp">
+          <div class="who">Typical manual range</div>
+          <div class="big" style="color:var(--muted)">Earns only while in range</div>
+          <div class="hint">Earns nothing once the price leaves your range</div>
+          <div class="splitbar"><div style="width:35%;background:var(--green-dim)"></div><div style="width:65%;background:var(--panel-3)"></div></div>
+          <ul><li>Memecoins move fast, so ranges go stale for hours</li><li>You re-center by hand and pay gas each time</li><li>Managed vaults usually take 10–20% performance fees</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="contracts" style="scroll-margin-top:80px">
+      <div class="sec-head"><div><h2>What it calls</h2><p>Every button maps to one contract function. Nothing is hidden.</p></div></div>
+      <div class="table-card" style="overflow-x:auto">
+        <table class="calls">
+          <thead><tr><th>Action</th><th>Contract</th><th>Function</th></tr></thead>
+          <tbody>
+            <tr><td>Deposit</td><td><span class="addr" data-addr="hook">–</span></td><td><code>deposit(amount0Max, amount1Max, minShares)</code></td></tr>
+            <tr><td>Withdraw</td><td><span class="addr" data-addr="hook">–</span></td><td><code>withdraw(shares, amount0Min, amount1Min)</code></td></tr>
+            <tr><td>Claim fees</td><td><span class="addr" data-addr="hook">–</span></td><td><code>claim()</code></td></tr>
+            <tr><td>Re-center (anyone)</td><td><span class="addr" data-addr="hook">–</span></td><td><code>rebalance()</code></td></tr>
+            <tr><td>Stake / unstake</td><td><span class="addr" data-addr="staking">–</span></td><td><code>stake(amount)</code> · <code>requestUnstake(amount)</code></td></tr>
+            <tr><td>EVG token</td><td><span class="addr" data-addr="evg">–</span></td><td><code>approve(spender, amount)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block" id="faq" style="scroll-margin-top:80px">
+      <div class="sec-head"><div><h2>FAQ</h2></div></div>
+      <details><summary>Does Evergreen take a fee?</summary><p>No. The protocol takes 0%. The boost only changes how fees are split between LPs: stakers earn more, and non-stakers earn a little less.</p></details>
+      <details><summary>Who re-centers the pool?</summary><p>Trades do. The first swap in a block after the price leaves the range re-centers it. If nobody is trading, anyone can call <span class="mono">rebalance()</span>. Waiting one block stops someone from moving the price and forcing a bad re-center in the same transaction.</p></details>
+      <details><summary>How does the 2× boost work?</summary><p>Your share of fees depends on your liquidity and on your share of all staked EVG. With enough EVG staked, your liquidity counts double. One stake applies to every Evergreen pool you're in.</p></details>
+      <details><summary>How long does unstaking take?</summary><p>The boost ends right away, and your EVG unlocks after 7 days.</p></details>
+      <details><summary>Is it audited?</summary><p>Not yet. Evergreen is unaudited software. Don't deposit more than you can afford to lose.</p></details>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div class="brand"><span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 5 12h4l-4 6h6v4h2v-4h6l-4-6h4z" fill="#3ddc84"/></svg></span>Evergreen</div>
+      <div class="fine">Evergreen is unaudited software. Use at your own risk. The protocol takes no fees. All trading fees go to LPs.</div>
+    </div>
+    <div><h5>Protocol</h5><a href="#pools">Pools</a><a href="#app">Earn</a><a href="#app">Stake EVG</a></div>
+    <div><h5>Learn</h5><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="#contracts">Contracts</a></div>
+    <div><h5>Network</h5><a id="ftExplorer" href="#" target="_blank" rel="noopener">Explorer</a><a href="https://kinetiq.xyz" target="_blank" rel="noopener">Elysium</a></div>
+  </div>
+</footer>
+<div class="toasts" id="toasts"></div>
+
+<script src="./config.js"></script>
+<script type="module">
+import {
+  createPublicClient, createWalletClient, custom, http, parseAbi, formatUnits, parseUnits, defineChain, getAddress,
+} from "https://esm.sh/viem@2.21.55";
+
+const CFG = window.EVERGREEN_CONFIG || {};
+const $ = (id) => document.getElementById(id);
+const ZERO = "0x0000000000000000000000000000000000000000";
+const Q96 = 2 ** 96;
+
+// ------------------------------------------------------------------ ABIs
+const hookAbi = parseAbi([
+  "function currency0() view returns (address)",
+  "function currency1() view returns (address)",
+  "function fee() view returns (uint24)",
+  "function tickSpacing() view returns (int24)",
+  "function halfWidth() view returns (int24)",
+  "function baseLower() view returns (int24)",
+  "function baseUpper() view returns (int24)",
+  "function limitLower() view returns (int24)",
+  "function limitUpper() view returns (int24)",
+  "function slot0() view returns (uint160 sqrtPriceX96, int24 tick)",
+  "function rebalanceDue() view returns (bool)",
+  "function totalShares() view returns (uint256)",
+  "function sharesOf(address) view returns (uint256)",
+  "function workingOf(address) view returns (uint256)",
+  "function totalAmounts() view returns (uint256, uint256)",
+  "function claimable(address) view returns (uint256, uint256)",
+  "function boostBps(address) view returns (uint256)",
+  "function deposit(uint256 amount0Max, uint256 amount1Max, uint256 minShares) returns (uint256, uint256, uint256)",
+  "function withdraw(uint256 shares, uint256 amount0Min, uint256 amount1Min) returns (uint256, uint256)",
+  "function claim() returns (uint256, uint256)",
+  "function poke(address user)",
+  "function rebalance()",
+  "error Slippage()", "error ZeroShares()", "error InsufficientShares()", "error NoRebalanceNeeded()",
+]);
+const erc20Abi = parseAbi([
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)",
+  "function allowance(address, address) view returns (uint256)",
+  "function approve(address, uint256) returns (bool)",
+]);
+const stakingAbi = parseAbi([
+  "function totalStaked() view returns (uint256)",
+  "function stakeOf(address) view returns (uint256)",
+  "function pendingUnstake(address) view returns (uint256 amount, uint256 readyAt)",
+  "function stake(uint256)",
+  "function requestUnstake(uint256)",
+  "function withdraw()",
+  "error ZeroAmount()", "error InsufficientStake()", "error NotReady()",
+]);
+const factoryAbi = parseAbi([
+  "function hookCount() view returns (uint256)",
+  "function allHooks(uint256) view returns (address)",
+]);
+
+const FRIENDLY = {
+  Slippage: "The price moved too much. Try again.",
+  ZeroShares: "The amount is too small to deposit.",
+  InsufficientShares: "You don't have that much liquidity.",
+  NoRebalanceNeeded: "No re-center is needed right now.",
+  NotReady: "Your unstaked EVG is still in its 7-day cooldown.",
+  InsufficientStake: "You don't have that much EVG staked.",
+  ZeroAmount: "Enter an amount first.",
+};
+
+// ------------------------------------------------------------------ state
+const chain = defineChain({
+  id: CFG.chainId, name: CFG.chainName || "Chain",
+  nativeCurrency: { name: CFG.nativeSymbol || "ETH", symbol: CFG.nativeSymbol || "ETH", decimals: 18 },
+  rpcUrls: { default: { http: [CFG.rpcUrl] } },
+});
+const pub = createPublicClient({ chain, transport: http(CFG.rpcUrl) });
+let wallet = null, account = null;
+let pools = [];      // [{ hook, t0:{address,symbol,decimals}, t1:{...} }]
+let pool = null;     // selected
+let S = {};          // latest reads
+let linking = false;
+
+// ------------------------------------------------------------------ helpers
+const fmt = (v, d = 18, max = 4) => {
+  if (v === undefined || v === null) return "–";
+  const n = Number(formatUnits(v, d));
+  if (n === 0) return "0";
+  if (n < 10 ** -max) return "<" + (10 ** -max).toFixed(max);
+  return n.toLocaleString(undefined, { maximumFractionDigits: n >= 1000 ? 2 : max });
+};
+const compact = (v, d = 18) => Number(formatUnits(v, d)).toLocaleString(undefined, { notation: "compact", maximumFractionDigits: 2 });
+const parse = (s, d) => { try { return s && Number(s) > 0 ? parseUnits(s.trim(), d) : 0n; } catch { return 0n; } };
+const tickToPrice = (t) => Math.pow(1.0001, t) * 10 ** (pool.t0.decimals - pool.t1.decimals);
+const fmtPrice = (p) => p >= 1000 ? p.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  : p >= 1 ? p.toLocaleString(undefined, { maximumFractionDigits: 4 }) : p.toPrecision(4);
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+// Stable per-token color for the little token icons.
+const tokColor = (addr) => `hsl(${parseInt(addr.slice(2, 8), 16) % 360} 65% 62%)`;
+const tokIcon = (t) => `<span style="background:${tokColor(t.address)}">${t.symbol.slice(0, 2)}</span>`;
+
+function toast(msg, kind = "", ms = 6000) {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.innerHTML = msg;
+  $("toasts").appendChild(el);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+function errMsg(e) {
+  const name = e?.cause?.data?.errorName || e?.data?.errorName || e?.cause?.cause?.data?.errorName;
+  if (name && FRIENDLY[name]) return FRIENDLY[name];
+  if (/rejected|denied/i.test(e?.shortMessage || e?.message || "")) return "You cancelled the transaction.";
+  return e?.shortMessage || e?.message || "Something went wrong.";
+}
+
+// Pending toast with a three-step tracker: check → sign → confirm.
+const STEPS = ["Checking the transaction", "Confirm in your wallet", "Waiting for the block"];
+function setStep(el, label, i) {
+  el.innerHTML = `<b>${label}</b><ol>${STEPS.map((s, j) => `<li class="${j < i ? "done" : j === i ? "now" : ""}">${s}</li>`).join("")}</ol>`;
+}
+
+async function send(label, req) {
+  if (!wallet) return toast("Connect a wallet first.", "err");
+  const t = toast("", "pending", 0);
+  setStep(t, label, 0);
+  try {
+    const { request } = await pub.simulateContract({ account, ...req });
+    setStep(t, label, 1);
+    const hash = await wallet.writeContract(request);
+    setStep(t, label, 2);
+    const rcpt = await pub.waitForTransactionReceipt({ hash });
+    if (rcpt.status !== "success") throw new Error("Transaction reverted");
+    t.remove();
+    const link = CFG.explorer ? ` <a href="${CFG.explorer}/tx/${hash}" target="_blank" rel="noopener">View</a>` : "";
+    toast(label + " done." + link, "ok");
+    await refresh();
+    return true;
+  } catch (e) {
+    t.remove();
+    toast(label + " failed: " + errMsg(e), "err", 9000);
+    return false;
+  }
+}
+
+async function ensureAllowance(token, spender, amount, symbol) {
+  if (amount === 0n) return true;
+  const cur = await pub.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [account, spender] });
+  if (cur >= amount) return true;
+  return send(`Approve ${symbol}`, { address: token, abi: erc20Abi, functionName: "approve", args: [spender, amount] });
+}
+
+// ------------------------------------------------------------------ wallet
+async function connect() {
+  try {
+    if (window.ethereum) {
+      const [addr] = await window.ethereum.request({ method: "eth_requestAccounts" });
+      const hex = "0x" + CFG.chainId.toString(16);
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+            chainId: hex, chainName: chain.name, rpcUrls: [CFG.rpcUrl],
+            nativeCurrency: chain.nativeCurrency, blockExplorerUrls: CFG.explorer ? [CFG.explorer] : undefined,
+          }] });
+        } else throw e;
+      }
+      account = getAddress(addr);
+      wallet = createWalletClient({ account, chain, transport: custom(window.ethereum) });
+      window.ethereum.on?.("accountsChanged", () => location.reload());
+      window.ethereum.on?.("chainChanged", () => location.reload());
+    } else if (CFG.chainId === 31337) {
+      // Local Anvil only: its test accounts are unlocked, so the node signs for us.
+      const accts = await pub.request({ method: "eth_accounts" });
+      account = getAddress(accts[0]);
+      wallet = createWalletClient({ account, chain, transport: http(CFG.rpcUrl) });
+      toast("No browser wallet found. Using a local Anvil test account.", "", 5000);
+    } else {
+      return toast("No wallet found. Install a browser wallet such as Rabby or MetaMask.", "err");
+    }
+    $("connectBtn").textContent = short(account);
+    $("connectBtn").classList.add("ghost");
+    await refresh();
+  } catch (e) {
+    toast("Couldn't connect: " + errMsg(e), "err");
+  }
+}
+
+// ------------------------------------------------------------------ data
+async function loadPools() {
+  if (!CFG.factory || CFG.factory === ZERO) {
+    $("configError").textContent = "Set the factory, staking and EVG addresses in web/config.js.";
+    $("configError").classList.remove("hidden");
+    return;
+  }
+  const n = Number(await pub.readContract({ address: CFG.factory, abi: factoryAbi, functionName: "hookCount" }));
+  const hooks = await Promise.all([...Array(n).keys()].map((i) =>
+    pub.readContract({ address: CFG.factory, abi: factoryAbi, functionName: "allHooks", args: [BigInt(i)] })));
+  pools = await Promise.all(hooks.map(async (hook) => {
+    const [a0, a1] = await Promise.all(["currency0", "currency1"].map((f) => pub.readContract({ address: hook, abi: hookAbi, functionName: f })));
+    const tok = async (address) => {
+      const [symbol, decimals] = await Promise.all([
+        pub.readContract({ address, abi: erc20Abi, functionName: "symbol" }),
+        pub.readContract({ address, abi: erc20Abi, functionName: "decimals" }),
+      ]);
+      return { address, symbol, decimals: Number(decimals) };
+    };
+    return { hook, t0: await tok(a0), t1: await tok(a1) };
+  }));
+  $("tkPools").textContent = $("hsPools").textContent = $("poolCount").textContent = pools.length;
+  if (!pools.length) return $("noPools").classList.remove("hidden");
+  pool = pools[0];
+  $("pools").classList.remove("hidden");
+  $("app").classList.remove("hidden");
+}
+
+function selectPool(i) {
+  pool = pools[i];
+  clearInputs();
+  refresh();
+  document.getElementById("app").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// One row per pool, Montra-style. Reads are light, so we refresh them with the rest.
+async function renderPoolTable() {
+  const rows = await Promise.all(pools.map(async (p) => {
+    const r = (functionName) => pub.readContract({ address: p.hook, abi: hookAbi, functionName });
+    const [fee, halfWidth, bl, bu, slot, totalShares, totals] = await Promise.all([
+      r("fee"), r("halfWidth"), r("baseLower"), r("baseUpper"), r("slot0"), r("totalShares"), r("totalAmounts"),
+    ]);
+    const tick = Number(slot[1]);
+    const status = totalShares === 0n ? ["Empty", ""] : tick >= Number(bl) && tick < Number(bu) ? ["In range", "g"] : ["Re-centering", ""];
+    const width = ((Math.pow(1.0001, Number(halfWidth)) - 1) * 100).toFixed(1);
+    return { p, fee, width, totals, status };
+  }));
+  $("poolRows").innerHTML = rows.map(({ p, fee, width, totals, status }, i) => `
+    <tr data-i="${i}" class="${p === pool ? "sel" : ""}">
+      <td><div class="tok"><span class="tok-icons">${tokIcon(p.t0)}${tokIcon(p.t1)}</span>${p.t0.symbol} / ${p.t1.symbol} <span class="tag g">2× boost</span></div></td>
+      <td class="num">${(Number(fee) / 10000).toFixed(2)}%</td>
+      <td class="num col-hide">±${width}%</td>
+      <td class="num">${compact(totals[0], p.t0.decimals)} ${p.t0.symbol}<br><span class="hint">${compact(totals[1], p.t1.decimals)} ${p.t1.symbol}</span></td>
+      <td class="num"><span class="tag ${status[1]}">${status[0]}</span></td>
+    </tr>`).join("");
+  document.querySelectorAll("#poolRows tr").forEach((tr) => (tr.onclick = () => selectPool(Number(tr.dataset.i))));
+}
+
+async function refresh() {
+  if (!pool) return;
+  const h = { address: pool.hook, abi: hookAbi };
+  const r = (functionName, args) => pub.readContract({ ...h, functionName, args });
+  const [fee, halfWidth, bl, bu, ll, lu, slot, due, totalShares, totals, block, totalStaked] = await Promise.all([
+    r("fee"), r("halfWidth"), r("baseLower"), r("baseUpper"), r("limitLower"), r("limitUpper"),
+    r("slot0"), r("rebalanceDue"), r("totalShares"), r("totalAmounts"),
+    pub.getBlockNumber(), pub.readContract({ address: CFG.staking, abi: stakingAbi, functionName: "totalStaked" }),
+  ]);
+  S = { fee, halfWidth, bl, bu, ll, lu, tick: slot[1], sqrtP: slot[0], due, totalShares, t0: totals[0], t1: totals[1], totalStaked };
+  $("tkBlock").textContent = "#" + block.toLocaleString();
+  $("hsStaked").textContent = compact(totalStaked) + " EVG";
+
+  if (account) {
+    const e = (address, functionName, args) => pub.readContract({ address, abi: erc20Abi, functionName, args });
+    const st = (functionName, args) => pub.readContract({ address: CFG.staking, abi: stakingAbi, functionName, args });
+    const [shares, working, claim, boost, bal0, bal1, evgBal, staked, pending] = await Promise.all([
+      r("sharesOf", [account]), r("workingOf", [account]), r("claimable", [account]), r("boostBps", [account]),
+      e(pool.t0.address, "balanceOf", [account]), e(pool.t1.address, "balanceOf", [account]),
+      e(CFG.evg, "balanceOf", [account]), st("stakeOf", [account]), st("pendingUnstake", [account]),
+    ]);
+    // `claimable` only counts fees already pulled from the pool. Simulating claim() (no transaction
+    // is sent) also collects pending fees, so it returns exactly what a claim would pay right now.
+    let fees = claim;
+    try { fees = (await pub.simulateContract({ ...h, account, functionName: "claim" })).result; } catch {}
+    Object.assign(S, { shares, working, fees0: fees[0], fees1: fees[1], boost, bal0, bal1, evgBal, staked,
+      pendingAmt: pending[0], pendingAt: pending[1] });
+  }
+  render();
+  renderPoolTable().catch(() => {});
+}
+
+// ------------------------------------------------------------------ render
+function render() {
+  const { t0, t1 } = pool;
+  $("pairName").innerHTML = `<span class="tok"><span class="tok-icons">${tokIcon(t0)}${tokIcon(t1)}</span>${t0.symbol} / ${t1.symbol}</span>`;
+  $("pairSub").innerHTML = `Evergreen pool <span class="mono">${short(pool.hook)}</span>`;
+  document.querySelectorAll('[data-addr="hook"]').forEach((el) => (el.textContent = short(pool.hook)));
+  $("feeTier").textContent = (Number(S.fee) / 10000).toFixed(2) + "%";
+  const widthPct = (Math.pow(1.0001, Number(S.halfWidth)) - 1) * 100;
+  $("width").textContent = "±" + widthPct.toFixed(1) + "%";
+
+  const price = (Number(S.sqrtP) / Q96) ** 2 * 10 ** (t0.decimals - t1.decimals);
+  $("priceLine").innerHTML = `1 ${t0.symbol} = <b>${fmtPrice(price)}</b> ${t1.symbol}`;
+  $("tvl0").textContent = `${fmt(S.t0, t0.decimals, 2)} ${t0.symbol}`;
+  $("tvl1").textContent = `${fmt(S.t1, t1.decimals, 2)} ${t1.symbol}`;
+
+  // range bar
+  const empty = S.totalShares === 0n;
+  const tick = Number(S.tick), bl = Number(S.bl), bu = Number(S.bu), ll = Number(S.ll), lu = Number(S.lu);
+  const hasLimit = ll < lu;
+  const pts = empty ? [tick - 600, tick + 600] : [bl, bu, tick, ...(hasLimit ? [ll, lu] : [])];
+  let lo = Math.min(...pts), hi = Math.max(...pts);
+  const pad = (hi - lo) * 0.12 || 600; lo -= pad; hi += pad;
+  const pos = (t) => ((t - lo) / (hi - lo)) * 100;
+  const seg = (el, a, b, show) => {
+    el.classList.toggle("hidden", !show);
+    el.style.left = pos(a) + "%"; el.style.width = Math.max(pos(b) - pos(a), 0.6) + "%";
+  };
+  seg($("segBase"), bl, bu, !empty);
+  seg($("segLimit"), ll, lu, !empty && hasLimit);
+  $("marker").style.left = `calc(${pos(tick)}% - 1px)`;
+  $("rangeLo").textContent = fmtPrice(tickToPrice(lo));
+  $("rangeHi").textContent = fmtPrice(tickToPrice(hi));
+
+  const inRange = !empty && tick >= bl && tick < bu;
+  const oneSided = !empty && (S.t0 === 0n || S.t1 === 0n);
+  const badge = $("rangeBadge");
+  badge.className = "badge " + (empty || (inRange && !oneSided) ? "in" : "out");
+  badge.textContent = empty ? "Waiting for first LP"
+    : !inRange ? "Out of range, re-centering soon"
+    : oneSided ? "One-sided: earns when the price moves back"
+    : "In range, earning";
+  $("rebalanceBox").classList.toggle("hidden", !S.due);
+
+  // deposit panel labels
+  $("dep0Sym").textContent = t0.symbol; $("dep1Sym").textContent = t1.symbol;
+  $("dep0Label").textContent = "You deposit"; $("dep1Label").textContent = "And";
+  $("depNote").textContent = empty
+    ? "You're the first LP. Your range will center on the current price, and any extra of one token stays in your wallet."
+    : "Amounts are matched to the pool's current mix of tokens. Type either one.";
+  $("dep0").disabled = !empty && S.t0 === 0n;
+  $("dep1").disabled = !empty && S.t1 === 0n;
+
+  if (!account) {
+    ["depositBtn", "withdrawBtn", "stakeBtn", "unstakeBtn"].forEach((id) => ($(id).disabled = true));
+    $("depositBtn").textContent = "Connect wallet to deposit";
+    return;
+  }
+
+  $("dep0Max").textContent = `Balance: ${fmt(S.bal0, t0.decimals)}`;
+  $("dep1Max").textContent = `Balance: ${fmt(S.bal1, t1.decimals)}`;
+  updateDepositButton();
+
+  // position
+  $("posDisconnected").classList.add("hidden");
+  $("posBody").classList.remove("hidden");
+  const share = S.totalShares > 0n ? Number((S.shares * 1_000_000n) / S.totalShares) / 10_000 : 0;
+  $("posShare").textContent = share ? share.toFixed(share < 0.01 ? 4 : 2) + "%" : "0%";
+  const my0 = S.totalShares > 0n ? (S.t0 * S.shares) / S.totalShares : 0n;
+  const my1 = S.totalShares > 0n ? (S.t1 * S.shares) / S.totalShares : 0n;
+  $("posAmt").innerHTML = `${fmt(my0, t0.decimals, 2)} ${t0.symbol}<small>${fmt(my1, t1.decimals, 2)} ${t1.symbol}</small>`;
+  $("posFees").innerHTML = `${fmt(S.fees0, t0.decimals)} ${t0.symbol}<small>${fmt(S.fees1, t1.decimals)} ${t1.symbol}</small>`;
+  $("claimBtn").disabled = S.fees0 === 0n && S.fees1 === 0n && S.shares === 0n;
+
+  // boost
+  const boostNow = S.shares > 0n ? Number(S.boost) / 10000 : 1;
+  $("boostX").textContent = boostNow.toFixed(2) + "×";
+  $("boostMeter").style.width = Math.min(Math.max((boostNow - 1) * 100, 0), 100) + "%";
+  const expectedW = workingFor(S.shares, S.staked, S.totalStaked);
+  const stale = S.shares > 0n && expectedW !== S.working;
+  $("pokeBtn").classList.toggle("hidden", !stale);
+  $("boostHint").innerHTML = boostHint(stale);
+
+  // withdraw
+  updateWithdraw();
+
+  // staking
+  $("evgBal").textContent = fmt(S.evgBal) + " EVG";
+  $("evgStaked").textContent = fmt(S.staked) + " EVG";
+  $("evgShare").textContent = S.totalStaked > 0n ? (Number((S.staked * 1_000_000n) / S.totalStaked) / 10_000).toFixed(2) + "%" : "0%";
+  const hasPending = S.pendingAmt > 0n;
+  $("pendingRow").classList.toggle("hidden", !hasPending);
+  if (hasPending) {
+    const ready = Number(S.pendingAt) * 1000;
+    const readyNow = Date.now() >= ready;
+    $("evgPending").textContent = `${fmt(S.pendingAmt)} EVG · ${readyNow ? "ready" : "unlocks " + new Date(ready).toLocaleString()}`;
+    $("claimUnstakedBtn").classList.toggle("hidden", !readyNow);
+  } else $("claimUnstakedBtn").classList.add("hidden");
+  const amt = parse($("stakeAmt").value, 18);
+  $("stakeBtn").disabled = amt === 0n || amt > S.evgBal;
+  $("unstakeBtn").disabled = amt === 0n || amt > S.staked;
+}
+
+// working = min(shares, shares/2 + totalShares*stake/totalStaked/2), mirrors the contract
+function workingFor(shares, stake, totalStaked) {
+  let w = shares / 2n;
+  if (totalStaked > 0n) w += (S.totalShares * stake) / totalStaked / 2n;
+  return w > shares ? shares : w;
+}
+function boostHint(stale) {
+  if (S.shares === 0n) return "Deposit to start earning. Staking EVG raises your share of fees up to 2×.";
+  if (stale) return "Your EVG stake changed. Click <b>Apply new boost</b> to update this pool.";
+  // EVG needed so that S * stake / totalStaked >= shares  →  x >= (shares*T - stake*S) / (S - shares)
+  const need = S.totalShares > S.shares
+    ? (S.shares * S.totalStaked - S.staked * S.totalShares + (S.totalShares - S.shares) - 1n) / (S.totalShares - S.shares)
+    : 0n;
+  if (need <= 0n) return "You have the maximum 2× boost. 🌲";
+  return `Stake <b>${fmt(need)} more EVG</b> to reach the full 2× boost in this pool.`;
+}
+
+function updateDepositButton() {
+  const a0 = parse($("dep0").value, pool.t0.decimals), a1 = parse($("dep1").value, pool.t1.decimals);
+  const btn = $("depositBtn");
+  if (a0 === 0n && a1 === 0n) { btn.disabled = true; btn.textContent = "Enter an amount"; return; }
+  if (a0 > S.bal0) { btn.disabled = true; btn.textContent = `Not enough ${pool.t0.symbol}`; return; }
+  if (a1 > S.bal1) { btn.disabled = true; btn.textContent = `Not enough ${pool.t1.symbol}`; return; }
+  if (S.totalShares === 0n && (a0 === 0n || a1 === 0n)) { btn.disabled = true; btn.textContent = "First deposit needs both tokens"; return; }
+  btn.disabled = false; btn.textContent = "Deposit";
+}
+
+function updateWithdraw() {
+  const pct = BigInt($("wdSlider").value);
+  $("wdPct").textContent = pct + "%";
+  if (!account || S.shares === 0n) {
+    $("withdrawBtn").disabled = true; $("withdrawBtn").textContent = "No liquidity to withdraw";
+    $("wdOut").textContent = "–"; $("wdFees").textContent = "–";
+    return;
+  }
+  const shares = pct === 100n ? S.shares : (S.shares * pct) / 100n;
+  const o0 = (S.t0 * shares) / S.totalShares, o1 = (S.t1 * shares) / S.totalShares;
+  $("wdOut").textContent = `${fmt(o0, pool.t0.decimals)} ${pool.t0.symbol} + ${fmt(o1, pool.t1.decimals)} ${pool.t1.symbol}`;
+  $("wdFees").textContent = `${fmt(S.fees0, pool.t0.decimals)} ${pool.t0.symbol} + ${fmt(S.fees1, pool.t1.decimals)} ${pool.t1.symbol}`;
+  $("withdrawBtn").disabled = false; $("withdrawBtn").textContent = "Withdraw " + pct + "%";
+}
+
+// Keep the two deposit inputs in the pool's ratio.
+function linkInputs(changed) {
+  if (linking || !S.totalShares) return;
+  linking = true;
+  const [src, dst, dSrc, dDst, tSrc, tDst] = changed === 0
+    ? ["dep0", "dep1", pool.t0.decimals, pool.t1.decimals, S.t0, S.t1]
+    : ["dep1", "dep0", pool.t1.decimals, pool.t0.decimals, S.t1, S.t0];
+  const v = parse($(src).value, dSrc);
+  $(dst).value = v > 0n && tSrc > 0n ? formatUnits((v * tDst) / tSrc, dDst) : "";
+  linking = false;
+}
+function clearInputs() {
+  ["dep0", "dep1", "stakeAmt"].forEach((id) => ($(id).value = ""));
+  if (pool && S.totalShares !== undefined) render();
+}
+
+// ------------------------------------------------------------------ actions
+async function doDeposit() {
+  const a0 = parse($("dep0").value, pool.t0.decimals), a1 = parse($("dep1").value, pool.t1.decimals);
+  if (!(await ensureAllowance(pool.t0.address, pool.hook, a0, pool.t0.symbol))) return;
+  if (!(await ensureAllowance(pool.t1.address, pool.hook, a1, pool.t1.symbol))) return;
+  if (await send("Deposit", { address: pool.hook, abi: hookAbi, functionName: "deposit", args: [a0, a1, 0n] })) clearInputs();
+}
+async function doWithdraw() {
+  const pct = BigInt($("wdSlider").value);
+  const shares = pct === 100n ? S.shares : (S.shares * pct) / 100n;
+  const min0 = ((S.t0 * shares) / S.totalShares) * 99n / 100n;
+  const min1 = ((S.t1 * shares) / S.totalShares) * 99n / 100n;
+  await send("Withdraw", { address: pool.hook, abi: hookAbi, functionName: "withdraw", args: [shares, min0, min1] });
+}
+async function applyBoostEverywhere() {
+  // After a stake change, refresh the boost in every pool where this wallet has liquidity.
+  for (const p of pools) {
+    const sh = await pub.readContract({ address: p.hook, abi: hookAbi, functionName: "sharesOf", args: [account] });
+    if (sh > 0n) await send(`Apply boost (${p.t0.symbol}/${p.t1.symbol})`, { address: p.hook, abi: hookAbi, functionName: "poke", args: [account] });
+  }
+}
+async function doStake() {
+  const amt = parse($("stakeAmt").value, 18);
+  if (!(await ensureAllowance(CFG.evg, CFG.staking, amt, "EVG"))) return;
+  if (await send("Stake EVG", { address: CFG.staking, abi: stakingAbi, functionName: "stake", args: [amt] })) {
+    clearInputs(); await applyBoostEverywhere();
+  }
+}
+async function doUnstake() {
+  const amt = parse($("stakeAmt").value, 18);
+  if (await send("Unstake EVG", { address: CFG.staking, abi: stakingAbi, functionName: "requestUnstake", args: [amt] })) {
+    clearInputs(); await applyBoostEverywhere();
+  }
+}
+
+// ------------------------------------------------------------------ wiring
+$("connectBtn").onclick = () => (account ? null : connect());
+$("dep0").oninput = () => { linkInputs(0); account && updateDepositButton(); };
+$("dep1").oninput = () => { linkInputs(1); account && updateDepositButton(); };
+$("dep0Max").onclick = () => { if (!account) return; $("dep0").value = formatUnits(S.bal0, pool.t0.decimals); linkInputs(0);
+  if (S.totalShares && parse($("dep1").value, pool.t1.decimals) > S.bal1) { $("dep1").value = formatUnits(S.bal1, pool.t1.decimals); linkInputs(1); } updateDepositButton(); };
+$("dep1Max").onclick = () => { if (!account) return; $("dep1").value = formatUnits(S.bal1, pool.t1.decimals); linkInputs(1);
+  if (S.totalShares && parse($("dep0").value, pool.t0.decimals) > S.bal0) { $("dep0").value = formatUnits(S.bal0, pool.t0.decimals); linkInputs(0); } updateDepositButton(); };
+$("depositBtn").onclick = doDeposit;
+$("withdrawBtn").onclick = doWithdraw;
+$("wdSlider").oninput = updateWithdraw;
+document.querySelectorAll("[data-pct]").forEach((b) => (b.onclick = () => { $("wdSlider").value = b.dataset.pct; updateWithdraw(); }));
+$("claimBtn").onclick = () => send("Claim fees", { address: pool.hook, abi: hookAbi, functionName: "claim" });
+$("pokeBtn").onclick = () => send("Apply new boost", { address: pool.hook, abi: hookAbi, functionName: "poke", args: [account] });
+$("rebalanceBtn").onclick = () => send("Re-center", { address: pool.hook, abi: hookAbi, functionName: "rebalance" });
+$("stakeAmt").oninput = () => account && render();
+$("stakeMax").onclick = () => { if (!account) return; $("stakeAmt").value = formatUnits(S.evgBal, 18); render(); };
+$("stakeBtn").onclick = doStake;
+$("unstakeBtn").onclick = doUnstake;
+$("claimUnstakedBtn").onclick = () => send("Withdraw EVG", { address: CFG.staking, abi: stakingAbi, functionName: "withdraw" });
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== b.dataset.tab));
+}));
+
+// ------------------------------------------------------------------ boot
+(async () => {
+  $("tkChain").textContent = `${CFG.chainName || "–"} · ${CFG.chainId ?? "–"}`;
+  $("tkGas").textContent = CFG.nativeSymbol || "–";
+  document.querySelectorAll('[data-addr="staking"]').forEach((el) => (el.textContent = CFG.staking ? short(CFG.staking) : "–"));
+  document.querySelectorAll('[data-addr="evg"]').forEach((el) => (el.textContent = CFG.evg ? short(CFG.evg) : "–"));
+  if (CFG.explorer) $("ftExplorer").href = CFG.explorer; else $("ftExplorer").classList.add("hidden");
+  try {
+    const id = await pub.getChainId();
+    $("netDot").classList.add("ok");
+    $("netName").textContent = id === CFG.chainId ? chain.name : `Wrong chain (${id})`;
+    await loadPools();
+    await refresh();
+    setInterval(() => refresh().catch(() => {}), 8000);
+  } catch (e) {
+    $("netName").textContent = "Can't reach network";
+    $("configError").textContent = "Couldn't load data from " + CFG.rpcUrl + ". " + errMsg(e);
+    $("configError").classList.remove("hidden");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+cache/
+out/
+broadcast/*/31337/
+broadcast/**/dry-run/
+.env
+.anvil-state.json
+web/config.local.js
+.claude/
