@@ -14,6 +14,8 @@ import {EvergreenRewards} from "../src/EvergreenRewards.sol";
 ///   POOL_MANAGER  Uniswap v4 PoolManager (required)
 ///   TREASURY      receives the full 1B EVG supply (default: the deployer)
 ///   REWARD_BAND   ticks around the price that count toward rewards (default 4055, about ±50%)
+///   WRAPPED_NATIVE WHYPE, the one non-pool token besides EVG that rewards can be paid in
+///                 (default: Elysium mainnet WHYPE)
 ///
 /// forge script script/DeployV2.s.sol --rpc-url elysium --account <keystore> --broadcast
 contract DeployV2 is Script {
@@ -24,11 +26,12 @@ contract DeployV2 is Script {
         return deploy(
             vm.envAddress("POOL_MANAGER"),
             vm.envOr("TREASURY", msg.sender),
-            int24(vm.envOr("REWARD_BAND", int256(4055)))
+            int24(vm.envOr("REWARD_BAND", int256(4055))),
+            vm.envOr("WRAPPED_NATIVE", address(0xbA876237B0F021A6c6D852d6c26E107997cC5E81))
         );
     }
 
-    function deploy(address poolManager, address treasury, int24 band)
+    function deploy(address poolManager, address treasury, int24 band, address wrappedNative)
         public
         returns (EvergreenToken evg, EvergreenStaking staking, EvergreenPositions positions, EvergreenRewards rewards)
     {
@@ -37,7 +40,7 @@ contract DeployV2 is Script {
         evg = new EvergreenToken(treasury);
         staking = new EvergreenStaking(evg);
         positions = new EvergreenPositions(IPoolManager(poolManager));
-        rewards = new EvergreenRewards(positions, staking, band);
+        rewards = new EvergreenRewards(positions, staking, band, wrappedNative);
         vm.stopBroadcast();
 
         console.log("chain id   ", block.chainid);

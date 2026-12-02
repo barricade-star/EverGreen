@@ -8,12 +8,30 @@ import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
-import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {Currency, CurrencyLibrary} from "@uniswap/v4-core/src/types/Currency.sol";
 import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
 import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
 import {EvergreenPositions} from "../src/EvergreenPositions.sol";
+
+/// A memecoin that burns 10% of every transfer sent by `taxedSender` (here: the PoolManager).
+contract TaxOnExit is MockERC20 {
+    address public taxedSender;
+
+    constructor() MockERC20("Taxed", "TAX", 18) {}
+
+    function setTaxedSender(address s) external {
+        taxedSender = s;
+    }
+
+    function transfer(address to, uint256 amount) public override returns (bool) {
+        if (msg.sender != taxedSender) return super.transfer(to, amount);
+        uint256 tax = amount / 10;
+        _burn(msg.sender, tax);
+        return super.transfer(to, amount - tax);
+    }
+}
 
 contract PositionsTest is Test, Deployers {
     using StateLibrary for *;
@@ -348,6 +366,7 @@ contract PositionsTest is Test, Deployers {
     function _pumpAndDump(bool oneWay) internal returns (uint256 id, uint256 got0, uint256 got1) {
         EvergreenPositions.MintParams memory p = _params(key, EvergreenPositions.Shape.BID_ASK, 5, 0, 0, 10 ether);
         p.oneWay = oneWay;
+        p.wait = 0; // one-way ladders can't auto-trail
         id = _mint(alice, p);
         int24 start = _tick(key);
         (int24 lower,) = pos.span(id);
@@ -377,6 +396,7 @@ contract PositionsTest is Test, Deployers {
     function test_HalfFilledBinIsNotSettled() public {
         EvergreenPositions.MintParams memory p = _params(key, EvergreenPositions.Shape.SPOT, 3, 0, 0, 10 ether);
         p.oneWay = true;
+        p.wait = 0;
         uint256 id = _mint(alice, p);
         (int24 lo, int24 hi) = pos.binRange(id, 0); // nearest bin below the price
         _swapTo(key, (lo + hi) / 2);
@@ -400,6 +420,7 @@ contract PositionsTest is Test, Deployers {
     function test_HarvestPaysProceedsToOwnerOnly() public {
         EvergreenPositions.MintParams memory p = _params(nativeKey, EvergreenPositions.Shape.BID_ASK, 4, 0, 0, 10 ether);
         p.oneWay = true;
+        p.wait = 0;
         uint256 id = _mint(alice, p);
         (int24 lower,) = pos.span(id);
         _swapTo(nativeKey, lower - 60);
@@ -419,6 +440,51 @@ contract PositionsTest is Test, Deployers {
         pos.close(id, alice, 0, 0);
         assertEq(address(pos).balance, 0, "nothing stranded");
         assertEq(MockERC20(Currency.unwrap(currency1)).balanceOf(address(pos)), 0);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // security review fixes
+    // ---------------------------------------------------------------------------------------------
+
+    function test_OneWayCannotAutoTrail() public {
+        EvergreenPositions.MintParams memory p = _params(key, EvergreenPositions.Shape.BID_ASK, 5, 0, 0, 1 ether);
+        p.oneWay = true; // with wait = 1 hours from _params
+        p.recipient = alice;
+        vm.prank(alice);
+        vm.expectRevert(EvergreenPositions.BadParams.selector);
+        pos.mint(p);
+    }
+
+    /// A coin taxed on the way out of the pool must never be paid for out of other users' balances.
+    function test_TaxedCoinOnlyCostsItsOwnPosition() public {
+        TaxOnExit tax = new TaxOnExit();
+        Currency taxC = Currency.wrap(address(tax));
+        (PoolKey memory tk,) = initPool(CurrencyLibrary.ADDRESS_ZERO, taxC, IHooks(address(0)), 3000, 60, SQRT_PRICE_1_1);
+        tax.mint(address(this), 1e30);
+        tax.approve(address(modifyLiquidityRouter), type(uint256).max);
+        tax.approve(address(swapRouter), type(uint256).max);
+        modifyLiquidityRouter.modifyLiquidity{value: 1_000 ether}(tk, ModifyLiquidityParams(-60000, 60000, 1e21, 0), ZERO_BYTES);
+        tax.setTaxedSender(address(manager)); // from here on, transfers out of the pool are taxed
+
+        address[2] memory users = [alice, bob];
+        uint256[2] memory ids;
+        for (uint256 i; i < 2; i++) {
+            tax.mint(users[i], 100 ether);
+            vm.prank(users[i]);
+            tax.approve(address(pos), type(uint256).max);
+            ids[i] = _mint(users[i], _params(tk, EvergreenPositions.Shape.SPOT, 3, 3, 5 ether, 5 ether));
+        }
+        _swapTo(tk, _tick(tk) - 200);
+        _swapTo(tk, _tick(tk) + 400);
+
+        vm.prank(alice);
+        (, uint256 a1) = pos.close(ids[0], alice, 0, 0);
+        vm.prank(bob);
+        (, uint256 b1) = pos.close(ids[1], bob, 0, 0); // must still be fully paid
+        assertGt(a1, 0);
+        assertGt(b1, 0);
+        assertEq(tax.balanceOf(address(pos)), 0, "nothing stranded, nothing missing");
+        assertEq(address(pos).balance, 0);
     }
 
     // ---------------------------------------------------------------------------------------------

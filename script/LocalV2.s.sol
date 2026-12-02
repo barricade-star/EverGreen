@@ -39,9 +39,9 @@ contract LocalV2 is Script {
         EvergreenToken evg = new EvergreenToken(msg.sender);
         EvergreenStaking staking = new EvergreenStaking(evg);
         EvergreenPositions positions = new EvergreenPositions(pm);
-        EvergreenRewards rewards = new EvergreenRewards(positions, staking, 4055);
+        EvergreenRewards rewards = new EvergreenRewards(positions, staking, 4055, address(0));
         meme.approve(address(rewards), type(uint256).max);
-        rewards.fund(key.toId(), address(meme), 7_000_000 ether);
+        rewards.fund(key, address(meme), 7_000_000 ether);
         vm.stopBroadcast();
 
         console.log("poolManager ", address(pm));

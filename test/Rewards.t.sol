@@ -52,8 +52,8 @@ contract RewardsTest is Test, Deployers {
         pos = new EvergreenPositions(manager);
         evg = new EvergreenToken(address(this));
         staking = new EvergreenStaking(evg);
-        rewards = new EvergreenRewards(pos, staking, 4055); // about ±50%
-        reward = new MockERC20("Reward", "RWD", 18);
+        rewards = new EvergreenRewards(pos, staking, 4055, address(0)); // about ±50%
+        reward = MockERC20(Currency.unwrap(currency1)); // projects pay in their own pool token
         reward.mint(project, 1e30);
         vm.prank(project);
         reward.approve(address(rewards), type(uint256).max);
@@ -87,7 +87,7 @@ contract RewardsTest is Test, Deployers {
 
     function _fund(uint256 amount) internal {
         vm.prank(project);
-        rewards.fund(pid, address(reward), amount);
+        rewards.fund(key, address(reward), amount);
     }
 
     function test_SingleLpEarnsTheWholeStream() public {
@@ -95,9 +95,10 @@ contract RewardsTest is Test, Deployers {
         _fund(700 ether);
         vm.warp(vm.getBlockTimestamp() + 7 days);
         assertApproxEqRel(rewards.earned(id, address(reward)), 700 ether, 1e12);
+        uint256 before = reward.balanceOf(alice);
         vm.prank(alice);
         rewards.claim(id, alice);
-        assertApproxEqRel(reward.balanceOf(alice), 700 ether, 1e12);
+        assertApproxEqRel(reward.balanceOf(alice) - before, 700 ether, 1e12);
     }
 
     function test_EqualLpsSplitEvenly() public {
@@ -153,9 +154,10 @@ contract RewardsTest is Test, Deployers {
         vm.warp(vm.getBlockTimestamp() + 6 days);
         assertApproxEqRel(rewards.earned(a, address(reward)), 50 ether, 1e13, "half of day one");
         assertApproxEqRel(rewards.earned(b, address(reward)), 650 ether, 1e13, "the rest");
+        uint256 before = reward.balanceOf(alice);
         vm.prank(alice);
         rewards.claim(a, alice);
-        assertApproxEqRel(reward.balanceOf(alice), 50 ether, 1e13);
+        assertApproxEqRel(reward.balanceOf(alice) - before, 50 ether, 1e13);
     }
 
     function test_OnlyOwnerClaims() public {
@@ -166,31 +168,44 @@ contract RewardsTest is Test, Deployers {
     }
 
     function test_TaxedRewardTokenCountsWhatArrived() public {
+        // A pool whose own token is taxed; its project funds rewards in that token.
         TaxToken tax = new TaxToken();
+        (Currency a, Currency b) = address(tax) < Currency.unwrap(currency0)
+            ? (Currency.wrap(address(tax)), currency0)
+            : (currency0, Currency.wrap(address(tax)));
+        (PoolKey memory tk,) = initPool(a, b, IHooks(address(0)), 3000, 60, SQRT_PRICE_1_1);
         tax.mint(project, 1_000 ether);
-        uint256 id = _open(alice, 10 ether);
         vm.startPrank(project);
         tax.approve(address(rewards), type(uint256).max);
-        rewards.fund(pid, address(tax), 1_000 ether); // 900 arrive
+        rewards.fund(tk, address(tax), 1_000 ether); // 900 arrive
         vm.stopPrank();
-        vm.warp(vm.getBlockTimestamp() + 7 days);
-        assertApproxEqRel(rewards.earned(id, address(tax)), 900 ether, 1e12);
-        vm.prank(alice);
-        rewards.claim(id, alice); // must not try to pay out more than it holds
+        (uint256 rate,,,,) = rewards.streams(tk.toId(), address(tax));
+        assertApproxEqRel(rate * 7 days, 900 ether, 1e12, "streams what arrived, not what was sent");
     }
 
-    function test_AtMostFiveRewardTokens() public {
-        for (uint256 i; i < 5; i++) {
-            MockERC20 t = new MockERC20("T", "T", 18);
-            t.mint(address(this), 1 ether);
-            t.approve(address(rewards), 1 ether);
-            rewards.fund(pid, address(t), 1 ether);
-        }
-        MockERC20 sixth = new MockERC20("T", "T", 18);
-        sixth.mint(address(this), 1 ether);
-        sixth.approve(address(rewards), 1 ether);
-        vm.expectRevert(EvergreenRewards.TooManyTokens.selector);
-        rewards.fund(pid, address(sixth), 1 ether);
+    function test_OnlyPoolTokensWhypeOrEvg() public {
+        MockERC20 junk = new MockERC20("Junk", "JUNK", 18);
+        junk.mint(address(this), 1 ether);
+        junk.approve(address(rewards), 1 ether);
+        vm.expectRevert(EvergreenRewards.TokenNotAllowed.selector);
+        rewards.fund(key, address(junk), 1 ether);
+
+        evg.approve(address(rewards), 1 ether);
+        rewards.fund(key, address(evg), 1 ether); // EVG is always allowed
+        MockERC20(Currency.unwrap(currency0)).approve(address(rewards), 1 ether);
+        rewards.fund(key, Currency.unwrap(currency0), 1 ether); // and the pool's own tokens
+    }
+
+    function test_ClaimOneTokenAtATime() public {
+        uint256 id = _open(alice, 10 ether);
+        _fund(700 ether);
+        evg.approve(address(rewards), 70 ether);
+        rewards.fund(key, address(evg), 70 ether);
+        vm.warp(vm.getBlockTimestamp() + 7 days);
+        vm.prank(alice);
+        uint256 got = rewards.claimToken(id, address(evg), alice);
+        assertApproxEqRel(got, 70 ether, 1e12);
+        assertApproxEqRel(rewards.earned(id, address(reward)), 700 ether, 1e12, "the other token is untouched");
     }
 
     function test_RewardsStreamedToNobodyAreNotLost() public {

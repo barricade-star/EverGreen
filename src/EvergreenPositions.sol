@@ -25,9 +25,10 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///    the dip, token1 only sells into a pump.
 ///  * Shapes set how much each bin gets by its distance d from the price (1 = nearest, n = edge):
 ///    SPOT equal, CURVE n + 1 - d (heavy near the price), BID_ASK d (heavy at the edges).
-///  * Auto re-shape (optional): once the price has been outside the whole ladder for `wait`
-///    seconds, anyone may rebuild it around the current price with the same shape. Re-shaping never
-///    swaps. The owner can re-shape at any time.
+///  * Auto re-shape (optional, two-way ladders only): once the price has been outside the whole
+///    ladder for `wait` seconds, anyone may rebuild it around the current price with the same shape.
+///    Re-shaping never swaps. The owner can re-shape at any time. One-way ladders can't auto-trail:
+///    a re-shape would put settled proceeds back to work as new orders the owner didn't ask for.
 ///  * One-way mode (optional) turns every bin into a limit order: once the price has moved all the
 ///    way through a bin, anyone may `settle` it, which pulls it out so it can't trade back when the
 ///    price returns. A token1-only ladder becomes a take-profit ladder that sells into a pump and
@@ -126,6 +127,7 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         if (
             p.below > MAX_BINS_PER_SIDE || p.above > MAX_BINS_PER_SIDE || p.below + p.above == 0
                 || p.binWidth <= 0 || p.binWidth % sp != 0 || (p.wait != 0 && p.wait < MIN_WAIT)
+                || (p.oneWay && p.wait != 0)
                 || (p.amount0 == 0 && p.amount1 == 0) || p.recipient == address(0)
         ) revert BadParams();
         if (p.key.currency0.isAddressZero() ? msg.value < p.amount0 : msg.value != 0) revert WrongValue();
@@ -338,10 +340,10 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
             return abi.encode(used0, used1);
         } else if (action == Action.Collect) {
             _removeAll(id, pos, false);
-            _takeAll(pos.key);
+            _takeAll(pos);
         } else if (action == Action.Settle) {
             uint256 n = _settleFilled(id, pos);
-            _takeAll(pos.key);
+            _takeAll(pos);
             return abi.encode(n);
         } else {
             _removeAll(id, pos, true);
@@ -349,7 +351,7 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
                 _place(id, pos);
                 pos.outSince = 0;
             }
-            _takeAll(pos.key);
+            _takeAll(pos);
             _settleAll(pos.key, address(this));
         }
         return "";
@@ -461,15 +463,33 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         }
     }
 
-    /// @dev Take any positive deltas into this contract (it holds them for the position).
-    function _takeAll(PoolKey memory key) internal {
-        _take(key.currency0);
-        _take(key.currency1);
+    /// @dev Take any positive deltas into this contract (it holds them for the position). If a
+    ///      token taxes transfers out of the pool, less arrives than was credited; the position that
+    ///      owns those tokens absorbs the shortfall, so other positions' balances are never touched.
+    function _takeAll(Position storage pos) internal {
+        uint256 short0 = _take(pos.key.currency0);
+        uint256 short1 = _take(pos.key.currency1);
+        if (short0 > 0) (pos.idle0, pos.owed0) = _absorb(pos.idle0, pos.owed0, short0);
+        if (short1 > 0) (pos.idle1, pos.owed1) = _absorb(pos.idle1, pos.owed1, short1);
     }
 
-    function _take(Currency c) internal {
+    /// @return shortfall how much less arrived than the pool sent
+    function _take(Currency c) internal returns (uint256 shortfall) {
         int256 d = poolManager.currencyDelta(address(this), c);
-        if (d > 0) poolManager.take(c, address(this), uint256(d));
+        if (d <= 0) return 0;
+        uint256 before = _balance(c);
+        poolManager.take(c, address(this), uint256(d));
+        uint256 got = _balance(c) - before;
+        return uint256(d) > got ? uint256(d) - got : 0;
+    }
+
+    function _absorb(uint256 idle, uint256 owed, uint256 shortfall) internal pure returns (uint256, uint256) {
+        if (shortfall <= idle) return (idle - shortfall, owed);
+        return (0, owed - (shortfall - idle)); // reverts if the position can't cover its own tax
+    }
+
+    function _balance(Currency c) internal view returns (uint256) {
+        return c.isAddressZero() ? address(this).balance : IERC20(Currency.unwrap(c)).balanceOf(address(this));
     }
 
     function _send(Currency c, address to, uint256 amount) internal {

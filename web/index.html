@@ -297,7 +297,7 @@
     <div class="grid">
       <div class="card"><h3>Streaming in this pool</h3><div id="streams" class="hint">Pick a pool first.</div></div>
       <div class="card"><h3>Fund this pool</h3>
-        <div class="field" style="margin-top:0"><label>Reward token</label><input id="fundToken" placeholder="0x… (defaults to the pool's token)" spellcheck="false" style="width:100%" /></div>
+        <div class="field" style="margin-top:0"><label>Reward token</label><input id="fundToken" placeholder="0x… (default: the pool's token · or WHYPE / EVG)" spellcheck="false" style="width:100%" /></div>
         <div class="field"><label>Amount</label><div class="amt"><input id="fundAmt" inputmode="decimal" placeholder="0.0" /><span class="sym" id="fundSym">–</span></div></div>
         <button class="full" id="fundBtn" disabled>Fund rewards</button>
         <div class="note">Streams evenly over 7 days. Adding more restarts the 7 days with everything that's left. Taxed tokens work: only what arrives counts.</div>
@@ -379,14 +379,14 @@ const posAbi = parseAbi([POOLKEY,
   "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
   "error BadParams()", "error NotDue()", "error Slippage()", "error WrongValue()",
 ]);
-const rewardsAbi = parseAbi([
-  "function fund(bytes32 poolId, address token, uint256 amount)",
+const rewardsAbi = parseAbi([POOLKEY,
+  "function fund(PoolKey key, address token, uint256 amount)",
   "function poke(uint256 id)",
   "function claim(uint256 id, address to) returns (uint256[])",
   "function poolInfo(bytes32 poolId) view returns (uint256 totalWeight, uint256 totalWorking, address[] tokens)",
   "function streams(bytes32 poolId, address token) view returns (uint256 rate, uint64 finish, uint64 last, uint256 perWorkingX128, uint256 unallocated)",
   "function earned(uint256 id, address token) view returns (uint256)",
-  "error TooManyTokens()", "error ZeroAmount()", "error NotOwner()",
+  "error TooManyTokens()", "error TokenNotAllowed()", "error ZeroAmount()", "error NotOwner()",
 ]);
 const erc20Abi = parseAbi([
   "function symbol() view returns (string)", "function decimals() view returns (uint8)",
@@ -410,6 +410,7 @@ const FRIENDLY = {
   NotDue: "Nothing to do yet.", Slippage: "The price moved too much. Try again.",
   BadParams: "Those settings don't work for this pool.", WrongValue: "The HYPE sent doesn't match the amount.",
   NotOwner: "Only the ladder's owner can claim.", TooManyTokens: "This pool already has 5 reward tokens.",
+  TokenNotAllowed: "Rewards can only be paid in this pool's own tokens, WHYPE or EVG.",
   ZeroAmount: "Enter an amount first.", NotReady: "Your unstaked EVG is still in its 7-day cooldown.",
   InsufficientStake: "You don't have that much EVG staked.",
 };
@@ -604,6 +605,9 @@ function layout() {
 async function renderBuilder() {
   $("shapeHint").textContent = SHAPE_HINT[B.shape];
   $("modeHint").textContent = MODE_HINT[B.oneWay];
+  // One-way ladders can't auto-trail (the contract refuses): re-centering would re-spend locked-in proceeds.
+  $("wait").disabled = B.oneWay === 1;
+  if (B.oneWay === 1) $("wait").value = "0";
   $("rangeLbl").textContent = B.side === "t1" ? `sell up to ${B.mult}× today's price` : B.side === "t0" ? `buy down to 1/${B.mult} of today's price` : `from 1/${B.mult} to ${B.mult}× today's price`;
   $("binsLbl").textContent = B.bins;
   $("amt0Field").classList.toggle("hidden", B.side === "t1");
@@ -771,7 +775,7 @@ async function doFund() {
   const t = await token(getAddress(addr));
   const amt = parse($("fundAmt").value, t.decimals);
   if (!(await approve(t, CFG.rewards, amt))) return;
-  if (await send(`Fund ${t.symbol} rewards`, { address: CFG.rewards, abi: rewardsAbi, functionName: "fund", args: [pool.id, t.address, amt] })) {
+  if (await send(`Fund ${t.symbol} rewards`, { address: CFG.rewards, abi: rewardsAbi, functionName: "fund", args: [pool.key, t.address, amt] })) {
     $("fundAmt").value = ""; loadStreams();
   }
 }
@@ -862,6 +866,9 @@ $("withdrawEvgBtn").onclick = async () => { await send("Withdraw EVG", { address
     await loadStats();
     const picks = (await Promise.all((CFG.pools || []).map((p) => poolFromKey(p.key).catch(() => null)))).filter(Boolean);
     if (picks.length) { showPoolList(picks); await selectPool(picks[0]); }
+    // Deep link for launchpads: ?token=0x… opens with that coin's pools found.
+    const linked = new URLSearchParams(location.search).get("token");
+    if (linked && isAddress(linked)) { $("tokenSearch").value = linked; await findPools(linked); location.hash = "#build"; }
     // Local test chain only: ?local connects the built-in Anvil account without a wallet.
     if (CFG.chainId === 31337 && !window.ethereum && new URLSearchParams(location.search).has("local")) await connect();
     const tick = async () => { $("tkBlock").textContent = "#" + (await pub.getBlockNumber()).toLocaleString(); if (pool) await refreshPool(); };

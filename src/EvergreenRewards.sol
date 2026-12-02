@@ -5,6 +5,8 @@ import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -14,8 +16,10 @@ import {EvergreenStaking} from "./EvergreenStaking.sol";
 /// @title EvergreenRewards
 /// @notice Projects pay for liquidity in a pool; Evergreen positions there earn it; EVG boosts it.
 ///
-///  * `fund(pool, token, amount)`: anyone adds reward tokens to a pool. Every deposit (plus whatever
-///    is still streaming) is paid out evenly over the next 7 days. Up to 5 reward tokens per pool.
+///  * `fund(poolKey, token, amount)`: anyone adds reward tokens to a pool. Every deposit (plus
+///    whatever is still streaming) is paid out evenly over the next 7 days. A pool can only be
+///    funded in its own two tokens, wrapped native (WHYPE) or EVG, so nobody can fill a pool's
+///    reward slots with junk or with a token that breaks claims.
 ///  * A position's weight is the liquidity it has within ±`band` ticks of the current price, so
 ///    rewards pay for depth where traders trade, not for ladders far from the price.
 ///  * Boost (Curve-style): working = min(weight, weight/2 + poolWeight * stake / totalStake / 2).
@@ -32,6 +36,7 @@ contract EvergreenRewards is ReentrancyGuard {
     uint256 internal constant Q128 = 1 << 128;
 
     error TooManyTokens();
+    error TokenNotAllowed();
     error ZeroAmount();
     error NotOwner();
     error WrongPool();
@@ -66,6 +71,8 @@ contract EvergreenRewards is ReentrancyGuard {
     IPoolManager public immutable poolManager;
     /// @notice Only liquidity within this many ticks of the price counts toward rewards.
     int24 public immutable band;
+    /// @notice Wrapped native token (WHYPE). Rewards in HYPE are funded as WHYPE.
+    address public immutable wrappedNative;
 
     mapping(PoolId => Pool) internal _pools;
     mapping(PoolId => mapping(address => Stream)) public streams;
@@ -73,20 +80,28 @@ contract EvergreenRewards is ReentrancyGuard {
     mapping(uint256 => mapping(address => uint256)) public paidX128; // per position, per token
     mapping(uint256 => mapping(address => uint256)) public owed;
 
-    constructor(EvergreenPositions _positions, EvergreenStaking _staking, int24 _band) {
+    constructor(EvergreenPositions _positions, EvergreenStaking _staking, int24 _band, address _wrappedNative) {
         positions = _positions;
         staking = _staking;
         poolManager = _positions.poolManager();
         band = _band;
+        wrappedNative = _wrappedNative;
     }
 
     // ==============================================================================================
     // Funding
     // ==============================================================================================
 
-    /// @notice Add `amount` of `token` as rewards for Evergreen positions in `poolId`, streamed over 7 days.
-    function fund(PoolId poolId, address token, uint256 amount) external nonReentrant {
+    /// @notice Add `amount` of `token` as rewards for Evergreen positions in the pool `key`, streamed
+    ///         over 7 days. `token` must be one of the pool's tokens, WHYPE or EVG.
+    function fund(PoolKey calldata key, address token, uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
+        if (
+            token == address(0)
+                || (token != Currency.unwrap(key.currency0) && token != Currency.unwrap(key.currency1)
+                    && token != wrappedNative && token != address(staking.evg()))
+        ) revert TokenNotAllowed();
+        PoolId poolId = PoolId.wrap(keccak256(abi.encode(key)));
         Pool storage pool = _pools[poolId];
         Stream storage s = streams[poolId][token];
         if (s.last == 0) {
@@ -118,12 +133,22 @@ contract EvergreenRewards is ReentrancyGuard {
         _poke(id);
     }
 
+    /// @notice Pay out one reward token. Lets a claim go through even if another token misbehaves.
+    function claimToken(uint256 id, address token, address to) external nonReentrant returns (uint256 amt) {
+        _checkClaimer(id);
+        _poke(id);
+        amt = owed[id][token];
+        if (amt == 0) return 0;
+        owed[id][token] = 0;
+        IERC20(token).safeTransfer(to, amt);
+        emit Claimed(id, token, to, amt);
+    }
+
     /// @notice Pay out everything position `id` has earned. Callable by its owner, or by its last
     ///         owner once it has been closed.
     function claim(uint256 id, address to) external nonReentrant returns (uint256[] memory amounts) {
-        address owner = _ownerOrZero(id);
+        _checkClaimer(id);
         Account storage a = accounts[id];
-        if (msg.sender != (owner != address(0) ? owner : a.lastOwner)) revert NotOwner();
         _poke(id);
         address[] storage tokens = _pools[a.poolId].tokens;
         amounts = new uint256[](tokens.length);
@@ -217,6 +242,12 @@ contract EvergreenRewards is ReentrancyGuard {
         if (total == 0) s.unallocated += amount;
         else s.perWorkingX128 += FullMath.mulDiv(amount, Q128, total);
         s.last = uint64(end);
+    }
+
+    /// @dev The owner may claim; once the position is closed, its last owner may.
+    function _checkClaimer(uint256 id) internal view {
+        address owner = _ownerOrZero(id);
+        if (msg.sender != (owner != address(0) ? owner : accounts[id].lastOwner)) revert NotOwner();
     }
 
     function _ownerOrZero(uint256 id) internal view returns (address) {
