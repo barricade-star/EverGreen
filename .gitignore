@@ -6,3 +6,5 @@ broadcast/**/dry-run/
 .anvil-state.json
 web/config.local.js
 .claude/
+backtest/data/
+__pycache__/
