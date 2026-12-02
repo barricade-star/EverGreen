@@ -90,9 +90,9 @@ contract DeployScriptsTest is Test, Deployers {
     }
 
     function test_DeployCoreRejectsMissingPoolManager() public {
-        vm.setEnv("POOL_MANAGER", vm.toString(makeAddr("nothing-here")));
+        // Calls deploy() directly: env vars are shared with tests running in parallel.
         DeployCore d = new DeployCore();
         vm.expectRevert(bytes("POOL_MANAGER has no code on this chain"));
-        d.run();
+        d.deploy(makeAddr("nothing-here"), address(this));
     }
 }

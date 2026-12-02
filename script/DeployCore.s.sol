@@ -16,9 +16,14 @@ import {EvergreenFactory} from "../src/EvergreenFactory.sol";
 /// forge script script/DeployCore.s.sol --rpc-url elysium --account <keystore> --broadcast
 contract DeployCore is Script {
     function run() external returns (EvergreenToken evg, EvergreenStaking staking, EvergreenFactory factory) {
-        address poolManager = vm.envAddress("POOL_MANAGER");
+        return deploy(vm.envAddress("POOL_MANAGER"), vm.envOr("TREASURY", msg.sender));
+    }
+
+    function deploy(address poolManager, address treasury)
+        public
+        returns (EvergreenToken evg, EvergreenStaking staking, EvergreenFactory factory)
+    {
         require(poolManager.code.length > 0, "POOL_MANAGER has no code on this chain");
-        address treasury = vm.envOr("TREASURY", msg.sender);
 
         vm.startBroadcast();
         evg = new EvergreenToken(treasury);
