@@ -163,12 +163,37 @@ class Evergreen(Strategy):
             self.out_since = None
 
 
+class Shaped(Strategy):
+    """Delta-style shaped liquidity: `bins` bins on each side of the price, never moved.
+
+    Bins above the price hold token0, bins below hold token1 (Uniswap's rule). The shape sets how
+    much each bin gets by its distance d (1 = next to the price, n = the edge):
+      spot: equal, curve: more near the price (n + 1 - d), bid-ask: more at the edges (d).
+    """
+
+    WEIGHTS = {"spot": lambda d, n: 1, "curve": lambda d, n: n + 1 - d, "bid-ask": lambda d, n: d}
+
+    def __init__(self, shape, x, y, tick, spacing, half_width, bins=20):
+        super().__init__(f"{shape} ×{1.0001 ** half_width:.0f}" if half_width > 7000 else
+                         f"{shape} ±{(1.0001 ** half_width - 1) * 100:.0f}%")
+        f = floor_tick(tick, spacing)
+        width = max(spacing, (half_width // bins) // spacing * spacing)
+        w = [self.WEIGHTS[shape](d, bins) for d in range(1, bins + 1)]
+        for d in range(1, bins + 1):
+            lo, hi = f + spacing + (d - 1) * width, f + spacing + d * width  # above: token0
+            amt = x * w[d - 1] / sum(w)
+            self.pos.append(Position(amt / (1 / sp(lo) - 1 / sp(hi)), lo, hi))
+            lo, hi = f - d * width, f - (d - 1) * width  # below: token1
+            amt = y * w[d - 1] / sum(w)
+            self.pos.append(Position(amt / (sp(hi) - sp(lo)), lo, hi))
+
+
 def value(x, y, s, numeraire):
     P = s * s  # token1 per token0, raw
     return x + y / P if numeraire == 0 else x * P + y
 
 
-def run(path, numeraire, spacing, widths, delays=(1,)):
+def run(path, numeraire, spacing, widths, delays=(1,), shapes=()):
     rows = []
     with gzip.open(path, "rt") as f:
         for r in csv.DictReader(f):
@@ -194,6 +219,8 @@ def run(path, numeraire, spacing, widths, delays=(1,)):
         strategies.append(Static(f"fixed ±{w * 100:.0f}%", x0, y0, f - hw, f + spacing + hw, s0))
         for d in delays:
             strategies.append(Evergreen(x0, y0, t0, s0, spacing, hw, d))
+        for shape in shapes:
+            strategies.append(Shaped(shape, x0, y0, t0, spacing, hw))
 
     prev_tick, s_prev = t0, s0
     for r in rows[1:]:
@@ -231,6 +258,8 @@ if __name__ == "__main__":
     ap.add_argument("--spacing", type=int, default=60)
     ap.add_argument("--widths", default="0.06,0.22,0.5")
     ap.add_argument("--delays-hours", default="0", help="extra wait before re-centering, e.g. 0,1,6")
+    ap.add_argument("--shapes", default="", help="Delta-style shapes to add, e.g. spot,curve,bid-ask")
     a = ap.parse_args()
     delays = [max(1, int(float(h) * 36_000)) for h in a.delays_hours.split(",")]
-    run(a.path, a.numeraire, a.spacing, [float(w) for w in a.widths.split(",")], delays)
+    shapes = [s for s in a.shapes.split(",") if s]
+    run(a.path, a.numeraire, a.spacing, [float(w) for w in a.widths.split(",")], delays, shapes)
