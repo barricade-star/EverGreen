@@ -78,7 +78,7 @@ contract RewardsTest is Test, Deployers {
         (, int24 tick,,) = manager.getSlot0(pid);
         EvergreenPositions.MintParams memory p = EvergreenPositions.MintParams({
             key: key, shape: EvergreenPositions.Shape.SPOT, below: 5, above: 5, binWidth: 120, wait: 0,
-            amount0: amt, amount1: amt, maxTickMove: 100, expectedTick: tick, recipient: who
+            amount0: amt, amount1: amt, maxTickMove: 100, expectedTick: tick, recipient: who, oneWay: false
         });
         vm.prank(who);
         id = pos.mint(p);

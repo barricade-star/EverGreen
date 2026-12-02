@@ -28,7 +28,13 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///  * Auto re-shape (optional): once the price has been outside the whole ladder for `wait`
 ///    seconds, anyone may rebuild it around the current price with the same shape. Re-shaping never
 ///    swaps. The owner can re-shape at any time.
-///  * Fees are kept per position and paid out by `collect`. The protocol takes nothing.
+///  * One-way mode (optional) turns every bin into a limit order: once the price has moved all the
+///    way through a bin, anyone may `settle` it, which pulls it out so it can't trade back when the
+///    price returns. A token1-only ladder becomes a take-profit ladder that sells into a pump and
+///    keeps the proceeds; a token0-only ladder buys the dip. Settling only ever executes the
+///    owner's own order at the owner's own price, so it is safe for anyone to call.
+///  * Fees are kept per position and paid out by `collect`; settled proceeds by `harvest`.
+///    The protocol takes nothing.
 ///  * Native currency (address 0) and ERC20s are both supported.
 contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
     using StateLibrary for IPoolManager;
@@ -59,6 +65,8 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
     event Collected(uint256 indexed id, address to, uint256 amount0, uint256 amount1);
     event Closed(uint256 indexed id, address to, uint256 amount0, uint256 amount1);
     event OutOfRangeMarked(uint256 indexed id, uint64 since);
+    event Settled(uint256 indexed id, uint256 bins, address caller);
+    event Harvested(uint256 indexed id, address to, uint256 amount0, uint256 amount1);
 
     struct Position {
         PoolKey key;
@@ -69,9 +77,10 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         int24 anchor; // floor(tick) when the ladder was built; the bin [anchor, anchor + spacing) is left empty
         uint32 wait; // auto re-shape after this many seconds out of range; 0 = owner only
         uint64 outSince; // when someone saw the price outside the ladder (0 = not marked)
+        bool oneWay; // filled bins can be settled (pulled) instead of trading back
         uint256 owed0; // collected fees not yet paid out
         uint256 owed1;
-        uint256 idle0; // rounding dust held for the position
+        uint256 idle0; // settled proceeds and rounding dust held for the position
         uint256 idle1;
     }
 
@@ -87,13 +96,15 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         int24 maxTickMove; // revert if the price moved more than this many ticks from `expectedTick`
         int24 expectedTick;
         address recipient;
+        bool oneWay;
     }
 
     enum Action {
         Mint,
         Reshape,
         Collect,
-        Close
+        Close,
+        Settle
     }
 
     IPoolManager public immutable poolManager;
@@ -130,6 +141,7 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         pos.above = p.above;
         pos.binWidth = p.binWidth;
         pos.wait = p.wait;
+        pos.oneWay = p.oneWay;
         pos.idle0 = p.amount0;
         pos.idle1 = p.amount1;
         _liq[id] = new uint128[](uint256(p.below) + p.above);
@@ -157,6 +169,30 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         }
         poolManager.unlock(abi.encode(Action.Reshape, id, address(0)));
         emit Reshaped(id, pos.anchor, msg.sender);
+    }
+
+    /// @notice One-way positions: pull every bin the price has moved all the way through, keeping
+    ///         what it converted into. Anyone can call it; it only fills the owner's own orders.
+    /// @return bins how many bins were settled
+    function settle(uint256 id) external nonReentrant returns (uint256 bins) {
+        Position storage pos = _positions[id];
+        _requireOwned(id);
+        if (!pos.oneWay) revert BadParams();
+        bins = abi.decode(poolManager.unlock(abi.encode(Action.Settle, id, address(0))), (uint256));
+        if (bins == 0) revert NotDue();
+        emit Settled(id, bins, msg.sender);
+    }
+
+    /// @notice Pay out settled proceeds (and dust) without closing the position.
+    function harvest(uint256 id, address to) external nonReentrant returns (uint256 amount0, uint256 amount1) {
+        _checkAuthorized(_requireOwned(id), msg.sender, id);
+        Position storage pos = _positions[id];
+        (amount0, amount1) = (pos.idle0, pos.idle1);
+        pos.idle0 = 0;
+        pos.idle1 = 0;
+        _send(pos.key.currency0, to, amount0);
+        _send(pos.key.currency1, to, amount1);
+        emit Harvested(id, to, amount0, amount1);
     }
 
     /// @notice Start (or clear) the out-of-range clock for auto re-shape. Anyone can call it.
@@ -209,6 +245,11 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
     // Views
     // ==============================================================================================
 
+    /// @notice Current price of any v4 pool (the PoolManager itself has no getter for it).
+    function slot0(PoolKey calldata key) external view returns (uint160 sqrtPriceX96, int24 tick) {
+        (sqrtPriceX96, tick,,) = poolManager.getSlot0(key.toId());
+    }
+
     function positions(uint256 id) external view returns (Position memory) {
         return _positions[id];
     }
@@ -228,6 +269,17 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         int24 j = int24(int256(i - pos.below));
         int24 base = pos.anchor + pos.key.tickSpacing;
         return (base + j * w, base + (j + 1) * w);
+    }
+
+    /// @notice How many bins `settle` would pull right now (0 for two-way positions).
+    function settleable(uint256 id) external view returns (uint256 n) {
+        Position storage pos = _positions[id];
+        if (!pos.oneWay) return 0;
+        (, int24 tick,,) = poolManager.getSlot0(pos.key.toId());
+        uint128[] storage liq = _liq[id];
+        for (uint256 i; i < liq.length; i++) {
+            if (liq[i] != 0 && _filled(id, pos, i, tick)) n++;
+        }
     }
 
     /// @notice Whole ladder span [lower, upper).
@@ -278,6 +330,10 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
         } else if (action == Action.Collect) {
             _removeAll(id, pos, false);
             _takeAll(pos.key);
+        } else if (action == Action.Settle) {
+            uint256 n = _settleFilled(id, pos);
+            _takeAll(pos.key);
+            return abi.encode(n);
         } else {
             _removeAll(id, pos, true);
             if (action == Action.Reshape) {
@@ -343,6 +399,30 @@ contract EvergreenPositions is ERC721, IUnlockCallback, ReentrancyGuard {
             pos.idle1 += _nonNeg(callerDelta.amount1() - fees.amount1());
             if (principalToo) liq[i] = 0;
         }
+    }
+
+    /// @dev Pull out every bin the price has fully crossed. Fees go to owed, proceeds to idle.
+    function _settleFilled(uint256 id, Position storage pos) internal returns (uint256 n) {
+        (, int24 tick,,) = poolManager.getSlot0(pos.key.toId());
+        uint128[] storage liq = _liq[id];
+        for (uint256 i; i < liq.length; i++) {
+            if (liq[i] == 0 || !_filled(id, pos, i, tick)) continue;
+            (int24 lo, int24 hi) = binRange(id, i);
+            (BalanceDelta callerDelta, BalanceDelta fees) = _modify(pos.key, lo, hi, id, -int256(uint256(liq[i])));
+            pos.owed0 += _nonNeg(fees.amount0());
+            pos.owed1 += _nonNeg(fees.amount1());
+            pos.idle0 += _nonNeg(callerDelta.amount0() - fees.amount0());
+            pos.idle1 += _nonNeg(callerDelta.amount1() - fees.amount1());
+            liq[i] = 0;
+            n++;
+        }
+    }
+
+    /// @dev A below bin (token1) is filled once the price is under it: it's all token0 now.
+    ///      An above bin (token0) is filled once the price is at or over its top: it's all token1.
+    function _filled(uint256 id, Position storage pos, uint256 i, int24 tick) internal view returns (bool) {
+        (int24 lo, int24 hi) = binRange(id, i);
+        return i < pos.below ? tick < lo : tick >= hi;
     }
 
     function _modify(PoolKey memory key, int24 lo, int24 hi, uint256 id, int256 delta)

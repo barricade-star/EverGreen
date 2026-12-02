@@ -65,7 +65,8 @@ contract PositionsTest is Test, Deployers {
             amount1: a1,
             maxTickMove: 100,
             expectedTick: tick,
-            recipient: msg.sender
+            recipient: msg.sender,
+            oneWay: false
         });
     }
 
@@ -118,6 +119,8 @@ contract PositionsTest is Test, Deployers {
     function test_BinsSitOnTheRightSides() public {
         uint256 id = _mint(alice, _params(key, EvergreenPositions.Shape.SPOT, 4, 4, 1 ether, 1 ether));
         int24 tick = _tick(key);
+        (, int24 viewTick) = pos.slot0(key);
+        assertEq(viewTick, tick, "slot0 view matches the pool");
         for (uint256 i; i < 8; i++) {
             (int24 lo, int24 hi) = pos.binRange(id, i);
             if (i < 4) assertLe(hi, tick, "below bins end at or under the price");
@@ -330,6 +333,88 @@ contract PositionsTest is Test, Deployers {
         assertApproxEqAbs(a0, b0, 20, "re-shape never swaps");
         assertApproxEqAbs(a1, b1, 20);
         assertGt(pos.positions(id).owed0 + pos.positions(id).owed1, 0, "fees kept for the owner");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // one-way ladders (limit orders)
+    // ---------------------------------------------------------------------------------------------
+
+    /// A token1-only bid-ask ladder: token1 is "the coin". A pump (token1 up = tick down) runs
+    /// through every bin; then the price falls all the way back.
+    function _pumpAndDump(bool oneWay) internal returns (uint256 id, uint256 got0, uint256 got1) {
+        EvergreenPositions.MintParams memory p = _params(key, EvergreenPositions.Shape.BID_ASK, 5, 0, 0, 10 ether);
+        p.oneWay = oneWay;
+        id = _mint(alice, p);
+        int24 start = _tick(key);
+        (int24 lower,) = pos.span(id);
+        _swapTo(key, lower - 60); // pump through the whole ladder
+        if (oneWay) {
+            assertEq(pos.settleable(id), 5, "every bin filled");
+            vm.prank(keeper);
+            assertEq(pos.settle(id), 5);
+        }
+        _swapTo(key, start); // dump back to where it started
+        uint256 b0 = _bal(currency0, alice);
+        uint256 b1 = _bal(currency1, alice);
+        vm.prank(alice);
+        pos.close(id, alice, 0, 0);
+        (got0, got1) = (_bal(currency0, alice) - b0, _bal(currency1, alice) - b1);
+    }
+
+    function test_OneWayKeepsTheProfitTwoWayGivesItBack() public {
+        (, uint256 keep0, uint256 keep1) = _pumpAndDump(true);
+        (, uint256 back0, uint256 back1) = _pumpAndDump(false);
+        assertGt(keep0, 9 ether, "one-way: sold the coin for token0 and kept it");
+        assertEq(keep1, 0, "one-way: no coin bought back on the dump");
+        assertLt(back0, 0.1 ether, "two-way: the dump bought the coin back (token0 left is just fees)");
+        assertApproxEqRel(back1, 10 ether, 5e15, "two-way: ends holding the coin again (plus ~0.3% fees)");
+    }
+
+    function test_HalfFilledBinIsNotSettled() public {
+        EvergreenPositions.MintParams memory p = _params(key, EvergreenPositions.Shape.SPOT, 3, 0, 0, 10 ether);
+        p.oneWay = true;
+        uint256 id = _mint(alice, p);
+        (int24 lo, int24 hi) = pos.binRange(id, 0); // nearest bin below the price
+        _swapTo(key, (lo + hi) / 2);
+        assertEq(pos.settleable(id), 0);
+        vm.expectRevert(EvergreenPositions.NotDue.selector);
+        pos.settle(id);
+        _swapTo(key, lo - 1);
+        assertEq(pos.settleable(id), 1, "only the fully crossed bin");
+        pos.settle(id);
+        assertEq(pos.binLiquidity(id)[0], 0);
+        assertGt(pos.binLiquidity(id)[1], 0, "the next bin is still working");
+    }
+
+    function test_TwoWayCannotBeSettled() public {
+        uint256 id = _mint(alice, _params(key, EvergreenPositions.Shape.SPOT, 3, 3, 1 ether, 1 ether));
+        assertEq(pos.settleable(id), 0);
+        vm.expectRevert(EvergreenPositions.BadParams.selector);
+        pos.settle(id);
+    }
+
+    function test_HarvestPaysProceedsToOwnerOnly() public {
+        EvergreenPositions.MintParams memory p = _params(nativeKey, EvergreenPositions.Shape.BID_ASK, 4, 0, 0, 10 ether);
+        p.oneWay = true;
+        uint256 id = _mint(alice, p);
+        (int24 lower,) = pos.span(id);
+        _swapTo(nativeKey, lower - 60);
+        pos.settle(id);
+
+        vm.prank(bob);
+        vm.expectRevert();
+        pos.harvest(id, bob);
+
+        uint256 before = alice.balance;
+        vm.prank(alice);
+        (uint256 h0, uint256 h1) = pos.harvest(id, alice);
+        assertGt(h0, 0, "proceeds in native HYPE");
+        assertEq(h1, 0);
+        assertEq(alice.balance - before, h0);
+        vm.prank(alice);
+        pos.close(id, alice, 0, 0);
+        assertEq(address(pos).balance, 0, "nothing stranded");
+        assertEq(MockERC20(Currency.unwrap(currency1)).balanceOf(address(pos)), 0);
     }
 
     // ---------------------------------------------------------------------------------------------

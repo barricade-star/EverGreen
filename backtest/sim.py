@@ -164,28 +164,77 @@ class Evergreen(Strategy):
 
 
 class Shaped(Strategy):
-    """Delta-style shaped liquidity: `bins` bins on each side of the price, never moved.
+    """Delta-style ladder, mirroring EvergreenPositions.
 
-    Bins above the price hold token0, bins below hold token1 (Uniswap's rule). The shape sets how
-    much each bin gets by its distance d (1 = next to the price, n = the edge):
-      spot: equal, curve: more near the price (n + 1 - d), bid-ask: more at the edges (d).
+    `bins` bins on each side of the price; bins above hold token0, bins below hold token1. The shape
+    sets each bin's share by its distance d (1 = nearest): spot equal, curve n + 1 - d, bid-ask d.
+    With `wait` (blocks) set, the ladder is rebuilt around the price once the price has been outside
+    the whole ladder that long (EvergreenPositions.reshape). Rebuilding never swaps.
     """
 
     WEIGHTS = {"spot": lambda d, n: 1, "curve": lambda d, n: n + 1 - d, "bid-ask": lambda d, n: d}
 
-    def __init__(self, shape, x, y, tick, spacing, half_width, bins=20):
-        super().__init__(f"{shape} ×{1.0001 ** half_width:.0f}" if half_width > 7000 else
-                         f"{shape} ±{(1.0001 ** half_width - 1) * 100:.0f}%")
-        f = floor_tick(tick, spacing)
-        width = max(spacing, (half_width // bins) // spacing * spacing)
-        w = [self.WEIGHTS[shape](d, bins) for d in range(1, bins + 1)]
-        for d in range(1, bins + 1):
-            lo, hi = f + spacing + (d - 1) * width, f + spacing + d * width  # above: token0
-            amt = x * w[d - 1] / sum(w)
-            self.pos.append(Position(amt / (1 / sp(lo) - 1 / sp(hi)), lo, hi))
-            lo, hi = f - d * width, f - (d - 1) * width  # below: token1
-            amt = y * w[d - 1] / sum(w)
-            self.pos.append(Position(amt / (sp(hi) - sp(lo)), lo, hi))
+    def __init__(self, shape, x, y, tick, spacing, half_width, bins=20, wait=None, label=None, settle=None):
+        size = f"×{1.0001 ** half_width:.0f}" if half_width > 7000 else f"±{(1.0001 ** half_width - 1) * 100:.0f}%"
+        super().__init__(label or f"{shape} {size}" + (f" trail {wait / 36_000:g}h" if wait else ""))
+        self.shape, self.bins, self.spacing, self.wait = shape, bins, spacing, wait
+        # settle: pull a bin out once the price has fully crossed it and stayed past it for `settle`
+        # blocks, keeping the converted tokens (a one-way limit order). None = never.
+        self.settle, self.crossed = settle, {}
+        self.width = max(spacing, (half_width // bins) // spacing * spacing)
+        self.out_since = None
+        self.idle = [x, y]
+        self._place(tick)
+
+    def _place(self, tick):
+        x, y = self.idle
+        f = floor_tick(tick, self.spacing)
+        self.span_anchor = f
+        self.span = (f - self.bins * self.width, f + self.spacing + self.bins * self.width)
+        w = [self.WEIGHTS[self.shape](d, self.bins) for d in range(1, self.bins + 1)]
+        self.pos = []
+        for d in range(1, self.bins + 1):
+            lo, hi = f + self.spacing + (d - 1) * self.width, f + self.spacing + d * self.width
+            if x > 0:
+                self.pos.append(Position(x * w[d - 1] / sum(w) / (1 / sp(lo) - 1 / sp(hi)), lo, hi))
+            lo, hi = f - d * self.width, f - (d - 1) * self.width
+            if y > 0:
+                self.pos.append(Position(y * w[d - 1] / sum(w) / (sp(hi) - sp(lo)), lo, hi))
+        self.idle = [0.0, 0.0]
+
+    def settle_bins(self, block, tick):
+        if self.settle is None:
+            return
+        keep = []
+        for p in self.pos:
+            done = tick < p.lo if p.hi <= self.span_anchor else tick >= p.hi  # token1 bin sold / token0 bin bought
+            if not done:
+                self.crossed.pop(id(p), None)
+                keep.append(p)
+                continue
+            since = self.crossed.setdefault(id(p), block)
+            if block >= since + self.settle:
+                a, b = amounts(p.L, p.lo, p.hi, sp(tick))
+                self.idle = [self.idle[0] + a, self.idle[1] + b]
+                self.rebalances += 1
+            else:
+                keep.append(p)
+        self.pos = keep
+
+    def before_swap(self, block, tick, s):
+        self.settle_bins(block, tick)
+        if not self.wait:
+            return
+        lo, hi = self.span
+        if lo <= tick < hi:
+            self.out_since = None
+        elif self.out_since is None:
+            self.out_since = block
+        elif block >= self.out_since + self.wait:
+            self.idle = list(self.holdings(s))
+            self._place(tick)
+            self.rebalances += 1
+            self.out_since = None
 
 
 def value(x, y, s, numeraire):
@@ -226,7 +275,7 @@ def run(path, numeraire, spacing, widths, delays=(1,), shapes=()):
     for r in rows[1:]:
         s = r["sqrtP"] / 2 ** 96
         for st in strategies:
-            if isinstance(st, Evergreen):
+            if isinstance(st, (Evergreen, Shaped)):
                 st.before_swap(r["block"], prev_tick, s_prev)
             st.on_swap(r, prev_tick, s, r["liquidity"])
             if isinstance(st, Evergreen):

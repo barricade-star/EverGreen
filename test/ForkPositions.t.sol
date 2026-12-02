@@ -47,7 +47,7 @@ contract ForkPositions is Test {
         uint256 memeIn = 1e24;
         EvergreenPositions.MintParams memory p = EvergreenPositions.MintParams({
             key: key, shape: EvergreenPositions.Shape.BID_ASK, below: 20, above: 20, binWidth: 1000, wait: 1 hours,
-            amount0: 1 ether, amount1: memeIn, maxTickMove: 200, expectedTick: _tick(), recipient: lp
+            amount0: 1 ether, amount1: memeIn, maxTickMove: 200, expectedTick: _tick(), recipient: lp, oneWay: false
         });
         uint256 hype0 = lp.balance;
         vm.prank(lp);
