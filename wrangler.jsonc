@@ -1,0 +1,6 @@
+// Cloudflare Workers static site: serves the web app in ./web at evergreen.trading.
+{
+  "name": "evergreen",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./web" }
+}
