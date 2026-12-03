@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Backtest Results</title>
+<meta name="description" content="25 real Elysium memecoins replayed swap by swap: a one-way sell ladder versus holding." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="results">
+<script src="shell.js"></script>
+<main><div class="wrap">
+  <div class="page-head">
+    <span class="eyebrow">Backtest</span>
+    <h1>25 real coins, replayed</h1>
+    <p>We picked 25 Elysium memecoins at random from launches with real first-day trading and replayed every swap. Each started with 1 HYPE worth of the coin: once just held, once on a one-way bid-ask sell ladder up to ×10.</p>
+  </div>
+
+  <div class="stat-strip" style="margin-top:22px">
+    <div><div class="k">Beat holding</div><div class="v g" id="sWins">–</div><div class="s">coins where the ladder ended ahead</div></div>
+    <div><div class="k">Average edge</div><div class="v g" id="sMean">–</div><div class="s">ladder vs holding, mean</div></div>
+    <div><div class="k">Typical edge</div><div class="v g" id="sMedian">–</div><div class="s">ladder vs holding, median</div></div>
+    <div><div class="k">Classic two-way LP</div><div class="v">0 / 25</div><div class="s">beat holding: it buys back on the dump</div></div>
+  </div>
+
+  <section class="block" id="replayCard">
+    <div class="card glow">
+      <div class="sec-head" style="margin-bottom:12px">
+        <div><h2 id="coinTitle" style="font-size:20px">Loading…</h2><p id="coinMeta"></p></div>
+        <div class="legend" style="margin:0"><span><i class="line" style="background:var(--c-ladder)"></i>Ladder</span><span><i class="dash" style="color:var(--c-hold)"></i>Holding</span></div>
+      </div>
+      <div class="coin-chips" id="chips"></div>
+      <div class="chart-wrap" style="margin-top:12px">
+        <canvas class="chart-canvas" id="replay" aria-label="Value of 1 HYPE over the coin's life: holding versus the sell ladder"></canvas>
+        <div class="tip hidden" id="tip"></div>
+      </div>
+      <div class="play-row"><button class="ghost small" id="playBtn">Play</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Replay position" /></div>
+      <div class="outcome">
+        <div><div class="k"><i class="sw" style="background:var(--c-hold)"></i> Holding is worth</div><div class="v" id="rdHold">–</div></div>
+        <div><div class="k"><i class="sw" style="background:var(--c-ladder)"></i> Ladder is worth</div><div class="v" id="rdLadder">–</div></div>
+        <div><div class="k">Ladder vs holding</div><div class="v" id="rdEdge">–</div></div>
+      </div>
+      <div class="hint" style="margin-top:10px">Hover the chart to read any moment. Y axis: value in HYPE, log scale; 1 is where you started.</div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>Every coin at a glance</h2><p>Ladder's final edge over holding, best to worst. Click a bar to replay that coin.</p></div></div>
+    <div class="card">
+      <div class="bars" id="bars" role="img" aria-label="Ladder edge over holding for each of the 25 coins"></div>
+      <div class="legend"><span><i style="background:var(--c-ladder)"></i>Ladder ahead</span><span><i style="background:var(--c-hold)"></i>Holding ahead</span><span>Bar height uses a square-root scale so small wins stay visible.</span></div>
+      <details style="margin-top:14px"><summary>Show as a table</summary>
+        <div style="overflow-x:auto"><table class="cmp-table"><thead><tr><th>Pool</th><th class="num">Swaps</th><th class="num">Peak</th><th class="num">Holding (HYPE)</th><th class="num">Ladder (HYPE)</th><th class="num">Edge</th></tr></thead><tbody id="barsTable"></tbody></table></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>Other strategies we tested</h2><p>Same 25 coins. "Beat holding" compares each strategy with holding the same tokens.</p></div></div>
+    <div class="card" style="overflow-x:auto">
+      <table class="cmp-table">
+        <thead><tr><th>Strategy</th><th class="num">Beat holding</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>One-way sell ladder</b>, bid-ask ×10, locked in right away</td><td class="num mono">23 / 25</td><td><div class="meter"><i style="width:92%"></i></div></td></tr>
+          <tr><td>Same, locked in a minute late</td><td class="num mono">18 / 25</td><td><div class="meter"><i style="width:72%"></i></div></td></tr>
+          <tr><td>Classic two-way ladder, same shape (Delta-style)</td><td class="num mono">0 / 25</td><td><div class="meter"><i style="width:0"></i></div></td></tr>
+          <tr><td>Evergreen v1: auto-recentering range</td><td class="num mono">lost</td><td><div class="meter"><i style="width:0"></i></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">Backtests replay the past; they don't promise the future. They assume your ladder is small next to the pool and that filled steps are locked in within about a second. About 98% of Elysium launches never reach 200 trades on day one, and ladders can't help a coin nobody trades. The code and data are on <a href="https://github.com/barricade-star/EverGreen/tree/main/backtest" target="_blank" rel="noopener">GitHub</a>.</div>
+  </section>
+</div></main>
+<script src="results.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

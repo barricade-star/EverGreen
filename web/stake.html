@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stake EVG</title>
+<meta name="description" content="Stake EVG to boost your share of Evergreen rewards in every pool, up to 2×." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="stake">
+<script src="shell.js"></script>
+<main><div class="wrap">
+  <div class="page-head">
+    <span class="eyebrow">EVG</span>
+    <h1>Stake EVG, boost rewards</h1>
+    <p>Staked EVG boosts your share of rewards in every pool, up to 2×. Evergreen charges no fees, so this boost is what EVG is for.</p>
+    <div class="banner hidden" id="previewBanner">⏳ <span><b>Preview.</b> EVG launches with Evergreen on Elysium mainnet. The boost calculator works now.</span></div>
+  </div>
+
+  <section class="block">
+    <div class="grid even">
+      <div class="card glow">
+        <h3>Boost calculator</h3>
+        <div class="gauge"><span class="big" id="boostVal">1.00×</span><span class="hint">your share of rewards</span></div>
+        <div class="gauge-bar"><i id="boostFill" style="width:0"></i></div>
+        <div class="ladder-labels"><span>1× no stake</span><span>2× full boost</span></div>
+        <div class="field"><label>Your share of the pool's liquidity near the price <b id="boostLiqLbl">–</b></label><input type="range" id="boostLiq" min="0" max="100" value="50" aria-label="Your liquidity share" /></div>
+        <div class="field"><label>Your share of all staked EVG <b id="boostStakeLbl">–</b></label><input type="range" id="boostStake" min="0" max="100" value="35" aria-label="Your staked EVG share" /></div>
+        <div class="note good" id="boostHint" style="margin-top:16px"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h3>Your EVG</h3>
+          <div class="kv"><span>Wallet</span><span id="evgBal">–</span></div>
+          <div class="kv"><span>Staked</span><span id="evgStaked">–</span></div>
+          <div class="kv"><span>Share of all staked EVG</span><span id="evgShare">–</span></div>
+          <div class="kv hidden" id="pendingRow"><span>Unstaking</span><span id="evgPending">–</span></div>
+        </div>
+        <div class="card">
+          <div class="amt"><input id="stakeAmt" inputmode="decimal" placeholder="0.0" aria-label="EVG amount" /><a id="stakeMax">Max</a><span class="sym">EVG</span></div>
+          <div class="row" style="margin-top:12px"><button id="stakeBtn" style="flex:1" disabled>Stake</button><button class="ghost" id="unstakeBtn" style="flex:1" disabled>Unstake</button></div>
+          <button class="ghost full hidden" id="withdrawEvgBtn">Withdraw unstaked EVG</button>
+          <div class="note">Your ladders' boosts update automatically when you stake or unstake. Unstaked EVG unlocks after 7 days.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

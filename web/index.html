@@ -3,889 +3,118 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Evergreen: take-profit ladders for Elysium</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --bg: #070d0b; --bg-2: #0b1411; --panel: #0f1916; --panel-2: #14211d; --panel-3: #1a2a25;
-    --line: #1f312b; --line-2: #2a4239; --text: #e8f2ec; --muted: #87a096; --faint: #5c746a;
-    --green: #3ddc84; --green-2: #7af0b0; --green-dim: #1f6b45; --green-soft: rgba(61, 220, 132, 0.10);
-    --amber: #f2b84b; --amber-soft: rgba(242, 184, 75, 0.12); --red: #ff6b6b;
-    --teal: #4fc3c9; --teal-dim: #1d5c60;
-    --radius: 18px; --radius-sm: 12px;
-    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --display: "Space Grotesk", Inter, system-ui, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0; color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
-    background: radial-gradient(900px 480px at 15% -10%, rgba(61,220,132,.13), transparent 60%),
-                radial-gradient(700px 420px at 95% 8%, rgba(31,107,69,.22), transparent 60%), var(--bg);
-    background-attachment: fixed;
-  }
-  a { color: var(--green); text-decoration: none; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
-  .ticker { border-bottom: 1px solid var(--line); background: rgba(7,13,11,.8); font-size: 12px; color: var(--muted); }
-  .ticker .wrap { display: flex; gap: 22px; align-items: center; height: 34px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  .ticker .wrap::-webkit-scrollbar { display: none; }
-  .ticker b { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 11.5px; }
-  .ticker .sep { width: 1px; height: 12px; background: var(--line-2); flex: none; }
-  .live { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-weight: 600; }
-  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.5); } 70% { box-shadow: 0 0 0 7px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
-  header { position: sticky; top: 0; z-index: 6; background: rgba(7,13,11,.78); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; font: 700 19px/1 var(--display); letter-spacing: -0.02em; color: var(--text); }
-  .brand-mark { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #143d29, #0c2219); border: 1px solid var(--line-2); box-shadow: 0 0 24px rgba(61,220,132,.18); }
-  nav.links { display: flex; gap: 4px; }
-  nav.links a { color: var(--muted); font-size: 14px; font-weight: 500; padding: 8px 12px; border-radius: 10px; }
-  nav.links a:hover { color: var(--text); background: var(--panel-2); }
-  .header-right { display: flex; align-items: center; gap: 10px; }
-  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; background: var(--bg-2); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
-
-  .hero { padding: 56px 0 28px; }
-  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--green); background: var(--green-soft); border: 1px solid rgba(61,220,132,.22); padding: 6px 12px; border-radius: 999px; }
-  .hero h1 { font: 700 clamp(34px, 5.6vw, 60px)/1.03 var(--display); letter-spacing: -0.035em; margin: 18px 0 14px; max-width: 880px; }
-  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--green), var(--green-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .hero p.lead { color: var(--muted); font-size: 18px; max-width: 660px; margin: 0 0 26px; }
-  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 40px; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(20,33,29,.7), rgba(15,25,22,.7)); overflow: hidden; }
-  .stat-strip > div { padding: 18px 22px; border-right: 1px solid var(--line); min-width: 0; }
-  .stat-strip > div:last-child { border-right: 0; }
-  .stat-strip .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
-  .stat-strip .v { font: 600 26px/1.2 var(--display); letter-spacing: -0.02em; margin-top: 6px; overflow-wrap: anywhere; }
-  .stat-strip .v.g { color: var(--green); }
-  .stat-strip .s { font-size: 12px; color: var(--faint); margin-top: 2px; }
-
-  section.block { padding: 30px 0; scroll-margin-top: 80px; }
-  .sec-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-  .sec-head h2 { font: 600 26px/1.15 var(--display); letter-spacing: -0.02em; margin: 0; }
-  .sec-head p { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
-
-  .card { background: linear-gradient(180deg, rgba(20,33,29,.55), rgba(15,25,22,.9)); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; min-width: 0; }
-  .card.glow { box-shadow: 0 0 0 1px rgba(61,220,132,.06), 0 30px 80px -40px rgba(61,220,132,.35); }
-  .card h3 { margin: 0 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-  .grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-  .stack > * + * { margin-top: 20px; }
-
-  input, select { background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font: inherit; outline: none; min-width: 0; }
-  input:focus, select:focus { border-color: var(--green-dim); box-shadow: 0 0 0 3px var(--green-soft); }
-  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; background: var(--green); color: #04120a; transition: filter .15s, box-shadow .15s; }
-  button:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 0 24px rgba(61,220,132,.3); }
-  button:disabled { background: var(--panel-3); color: var(--faint); cursor: not-allowed; box-shadow: none; }
-  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); }
-  button.ghost:hover:not(:disabled) { border-color: var(--green-dim); box-shadow: none; background: var(--panel-2); }
-  button.small { padding: 7px 11px; font-size: 13px; }
-  button.lg { padding: 13px 22px; font-size: 15px; }
-  button.full { width: 100%; padding: 14px; margin-top: 16px; font-size: 15px; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .row > input { flex: 1; }
-  .hint { font-size: 13px; color: var(--muted); }
-  .hint b { color: var(--text); }
-  .note { font-size: 13px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin-top: 12px; }
-  .note.good { color: var(--green); background: var(--green-soft); border-color: rgba(61,220,132,.25); }
-  .mono { font-family: var(--mono); font-size: 12px; }
-  .hidden { display: none !important; }
-
-  .pool-list { display: grid; gap: 8px; margin-top: 12px; }
-  .pool-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); cursor: pointer; text-align: left; color: var(--text); font-weight: 500; width: 100%; flex-wrap: wrap; }
-  .pool-opt:hover:not(:disabled) { border-color: var(--green-dim); box-shadow: none; filter: none; }
-  .pool-opt.sel { border-color: var(--green); background: linear-gradient(90deg, var(--green-soft), transparent 70%); }
-  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--panel-3); color: var(--muted); white-space: nowrap; }
-  .tag.g { background: var(--green-soft); color: var(--green); }
-  .tag.a { background: var(--amber-soft); color: var(--amber); }
-  .tok { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-  .tok-icons { display: inline-flex; }
-  .tok-icons span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; color: #06140d; border: 2px solid var(--panel); }
-  .tok-icons span + span { margin-left: -8px; }
-
-  .seg-ctl { display: flex; gap: 4px; background: var(--bg-2); border: 1px solid var(--line); padding: 4px; border-radius: 14px; }
-  .seg-ctl button { flex: 1; background: transparent; color: var(--muted); padding: 9px 6px; border-radius: 10px; font-size: 14px; min-width: 0; }
-  .seg-ctl button:hover:not(:disabled) { color: var(--text); box-shadow: none; filter: none; }
-  .seg-ctl button.on { background: var(--panel-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
-  .field { margin-top: 16px; }
-  .field > label { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; font-weight: 500; }
-  .field > label b { color: var(--text); font-weight: 600; text-align: right; }
-  .amt { display: flex; align-items: center; gap: 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
-  .amt:focus-within { border-color: var(--green-dim); box-shadow: 0 0 0 3px var(--green-soft); }
-  .amt input { flex: 1; border: 0; background: transparent; font: 600 22px var(--display); padding: 4px 0; box-shadow: none !important; }
-  .amt .sym { font-weight: 600; font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--panel-3); border: 1px solid var(--line-2); white-space: nowrap; }
-  .amt a, .field a { font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  input[type=range] { width: 100%; padding: 0; accent-color: var(--green); border: 0; background: none; box-shadow: none !important; }
-
-  .ladder { position: relative; height: 170px; margin: 6px 0 4px; display: flex; align-items: flex-end; gap: 2px; padding: 0 2px; border-bottom: 1px solid var(--line-2); }
-  .ladder .bar { flex: 1; border-radius: 4px 4px 0 0; min-height: 2px; transition: height .25s; }
-  .ladder .bar.t0 { background: linear-gradient(180deg, var(--green), var(--green-dim)); }
-  .ladder .bar.t1 { background: linear-gradient(180deg, var(--teal), var(--teal-dim)); }
-  .ladder .bar.off { background: var(--panel-3); }
-  .ladder .now { width: 2px; align-self: stretch; background: var(--text); position: relative; flex: none; }
-  .ladder .now span { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; color: #06140d; background: var(--text); padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
-  .ladder-labels { display: flex; justify-content: space-between; font: 11.5px var(--mono); color: var(--muted); gap: 8px; }
-  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
-  .legend i { display: inline-block; width: 12px; height: 8px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
-  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
-  .kv:last-child { border-bottom: 0; }
-  .kv span:first-child { color: var(--muted); }
-  .kv span:last-child { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-
-  .positions { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
-  .pos-card .top { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 10px; }
-  .pos-card .name { font: 600 18px var(--display); }
-  .pos-card .ladder { height: 70px; }
-  .pos-card .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .empty { text-align: center; color: var(--muted); padding: 34px 20px; }
-
-  .proof { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .proof .card .big { font: 700 34px/1.1 var(--display); letter-spacing: -0.02em; margin: 6px 0 4px; }
-  .proof .card .big.g { color: var(--green); }
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
-  .step .n { font: 600 13px var(--mono); color: var(--green); }
-  .step h4 { font: 600 18px/1.25 var(--display); margin: 10px 0 6px; }
-  .step p { color: var(--muted); font-size: 14px; margin: 0; }
-  details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 18px; }
-  details + details { margin-top: 10px; }
-  summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; color: var(--green); font: 600 20px/1 var(--display); }
-  details[open] summary::after { content: "–"; }
-  details p { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
-
-  .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 10; max-width: 360px; }
-  .toast { background: var(--panel-2); border: 1px solid var(--line-2); border-left: 3px solid var(--muted); border-radius: 12px; padding: 12px 14px; font-size: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); overflow-wrap: anywhere; }
-  .toast.ok { border-left-color: var(--green); } .toast.err { border-left-color: var(--red); } .toast.pending { border-left-color: var(--amber); }
-  .toast ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
-  .toast li { display: flex; align-items: center; gap: 8px; color: var(--faint); padding: 2px 0; }
-  .toast li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
-  .toast li.now { color: var(--amber); } .toast li.now::before { background: currentColor; }
-  .toast li.done { color: var(--green); } .toast li.done::before { background: currentColor; }
-  footer { border-top: 1px solid var(--line); margin-top: 30px; }
-  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 36px; font-size: 13px; color: var(--faint); }
-
-  @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } .steps { grid-template-columns: 1fr 1fr; } nav.links { display: none; } .sticky { position: static !important; } }
-  @media (max-width: 720px) {
-    .wrap { padding: 0 16px; }
-    .stat-strip { grid-template-columns: 1fr 1fr; }
-    .stat-strip > div:nth-child(2) { border-right: 0; }
-    .stat-strip > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-    .positions, .proof { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 480px) { #netPill { display: none; } .steps { grid-template-columns: 1fr; } .card { padding: 18px; } }
-</style>
+<title>Evergreen</title>
+<meta name="description" content="Liquidity management for memecoins on Elysium. Set a ladder; every step the pump runs through sells into HYPE and stays sold." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
 </head>
-<body>
+<body data-page="home">
+<script src="shell.js"></script>
+<main><div class="wrap">
 
-<div class="ticker"><div class="wrap">
-  <span class="live" id="tkLive">Live</span>
-  <span>Network <b id="tkChain">–</b></span><span class="sep"></span>
-  <span>Block <b id="tkBlock">–</b></span><span class="sep"></span>
-  <span>Protocol fee <b>0%</b></span><span class="sep"></span>
-  <span>Ladders opened <b id="tkPositions">–</b></span><span class="sep"></span>
-  <span>Shapes <b>spot · curve · bid-ask</b></span>
-</div></div>
-
-<header><div class="wrap">
-  <a class="brand" href="#top"><span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 5 12h4l-4 6h6v4h2v-4h6l-4-6h4z" fill="#3ddc84"/></svg></span>Evergreen</a>
-  <nav class="links"><a href="#build">Build</a><a href="#mine">My ladders</a><a href="#proof">Results</a><a href="#rewards">Rewards</a><a href="#stake">Stake</a></nav>
-  <div class="header-right">
-    <span class="pill" id="netPill"><span class="dot" id="netDot"></span><span id="netName">Connecting…</span></span>
-    <button id="connectBtn">Connect wallet</button>
-  </div>
-</div></header>
-
-<main id="top"><div class="wrap">
   <div class="hero">
-    <span class="eyebrow">🌲 Take-profit ladders · any Uniswap v4 pool on Elysium</span>
-    <h1>Sell the pump. <em>Keep the profit.</em></h1>
-    <p class="lead">Holding a memecoin? Set a ladder above today's price. Every step the pump runs through sells into HYPE and stays sold, so the dump can't take it back. Works the other way too: a HYPE ladder that buys the dip.</p>
-    <div class="cta-row">
-      <button class="lg" onclick="location.hash='#build'">Build a ladder</button>
-      <button class="lg ghost" onclick="location.hash='#proof'">See the backtest</button>
+    <div>
+      <span class="eyebrow">🌲 Liquidity management for memecoins · Elysium</span>
+      <h1>Sell the pump.<br /><em>Keep the profit.</em></h1>
+      <p class="lead">Put your memecoin to work as liquidity in its own Uniswap pool. As the price climbs, each step sells into HYPE and is locked in, so the dump can't buy it back.</p>
+      <div class="cta-row">
+        <a class="btn lg" href="build.html">Build a ladder</a>
+        <a class="btn lg ghost" href="results.html">See 25 real coins</a>
+      </div>
     </div>
-    <div class="stat-strip">
-      <div><div class="k">Beat holding</div><div class="v g">23 of 25</div><div class="s">real memecoins, backtested</div></div>
-      <div><div class="k">Average edge</div><div class="v g">+148%</div><div class="s">vs. just holding the coin</div></div>
-      <div><div class="k">Protocol fee</div><div class="v">0%</div><div class="s">you keep every fee</div></div>
-      <div><div class="k">Ladders opened</div><div class="v" id="hsPositions">–</div><div class="s">each one an NFT you hold</div></div>
+
+    <div class="card glow sim-card">
+      <div class="sim-top">
+        <span class="t"><span class="live">Live demo</span> A memecoin pumps, then dumps</span>
+        <div class="sim-ctl">
+          <div class="seg-ctl" id="simShape" role="group" aria-label="Ladder shape"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
+          <button class="ghost small" id="simNew">New coin</button>
+        </div>
+      </div>
+      <canvas class="sim-canvas" id="sim" aria-label="Animated chart: a memecoin's price pumps through a sell ladder's steps, which lock in HYPE, then dumps"></canvas>
+      <div class="sim-read">
+        <div><div class="k"><i class="sw" style="background:var(--c-hold)"></i>Just holding</div><div class="v" id="simHold">–</div></div>
+        <div><div class="k"><i class="sw" style="background:var(--c-ladder)"></i>With Evergreen</div><div class="v" id="simLadder">–</div></div>
+        <div><div class="k">Difference · price <span class="mono" id="simPrice"></span></div><div class="v" id="simDiff">–</div></div>
+      </div>
     </div>
   </div>
 
-  <div id="configError" class="card empty hidden"></div>
+  <div class="stat-strip">
+    <div><div class="k">Beat holding</div><div class="v g"><span data-count="23">23</span> of 25</div><div class="s">real Elysium memecoins, backtested</div></div>
+    <div><div class="k">Average edge</div><div class="v g" data-count="148" data-pre="+" data-suf="%">+148%</div><div class="s">over just holding the coin</div></div>
+    <div><div class="k">Protocol fee</div><div class="v">0%</div><div class="s">every fee stays with you</div></div>
+    <div><div class="k">Custody</div><div class="v">Yours</div><div class="s">each ladder is an NFT you hold</div></div>
+  </div>
 
-  <section class="block" id="build">
-    <div class="sec-head"><div><h2>Build a ladder</h2><p>Works on any Uniswap v4 pool, including launchpad pools in native HYPE.</p></div></div>
-    <div class="grid">
-      <div class="stack">
-        <div class="card">
-          <h3>1 · Choose a pool</h3>
-          <div class="row"><input id="tokenSearch" placeholder="Paste a token address (0x…)" spellcheck="false" /><button class="ghost" id="searchBtn">Find pools</button></div>
-          <div class="pool-list" id="poolList"></div>
-        </div>
-        <div class="card glow">
-          <div class="row" style="justify-content:space-between">
-            <span class="tok" id="pairName">Pick a pool</span>
-            <span class="hint" id="priceLine"></span>
-          </div>
-          <div style="height:22px"></div>
-          <div class="ladder" id="preview"></div>
-          <div class="ladder-labels"><span id="pvLo">–</span><span id="pvMid">–</span><span id="pvHi">–</span></div>
-          <div class="legend">
-            <span><i style="background:var(--teal)"></i><span id="lgT1">Token</span>: sells as the price climbs</span>
-            <span><i style="background:var(--green)"></i><span id="lgT0">HYPE</span>: buys as the price falls</span>
-          </div>
-          <div class="row hidden" id="demoRow" style="margin-top:14px">
-            <span class="hint">Local test chain:</span>
-            <button class="ghost small" id="pumpBtn">Pump the coin</button>
-            <button class="ghost small" id="dumpBtn">Dump the coin</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card sticky" style="position:sticky;top:84px">
-        <h3>2 · Shape it</h3>
-        <div class="field" style="margin-top:0"><label>Mode</label>
-          <div class="seg-ctl" id="modeCtl"><button data-v="1" class="on">One-way: keep profits</button><button data-v="0">Two-way: classic LP</button></div>
-        </div>
-        <div class="hint" id="modeHint" style="margin-top:8px"></div>
-        <div class="field"><label>I want to</label>
-          <div class="seg-ctl" id="sideCtl"><button data-v="t1" class="on" id="sideT1">Sell the pump</button><button data-v="t0" id="sideT0">Buy the dip</button><button data-v="both">Both</button></div>
-        </div>
-        <div class="field"><label>Shape</label>
-          <div class="seg-ctl" id="shapeCtl"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
-        </div>
-        <div class="hint" id="shapeHint" style="margin-top:8px"></div>
-        <div class="field"><label>Range <b id="rangeLbl">×10</b></label>
-          <div class="seg-ctl" id="rangeCtl"><button data-v="2">×2</button><button data-v="10" class="on">×10</button><button data-v="100">×100</button><button data-v="1000">×1000</button></div>
-        </div>
-        <div class="field"><label>Steps per side <b id="binsLbl">20</b></label><input type="range" id="bins" min="1" max="25" value="20" /></div>
-        <div class="field" id="amt1Field"><label><span id="amt1Lbl">Token</span><a id="max1">Balance: –</a></label>
-          <div class="amt"><input id="amt1" inputmode="decimal" placeholder="0.0" /><span class="sym" id="sym1">–</span></div></div>
-        <div class="field" id="amt0Field"><label><span id="amt0Lbl">HYPE</span><a id="max0">Balance: –</a></label>
-          <div class="amt"><input id="amt0" inputmode="decimal" placeholder="0.0" /><span class="sym" id="sym0">–</span></div></div>
-        <div class="field"><label>Follow the price</label>
-          <select id="wait" style="width:100%"><option value="0" selected>Off: the ladder stays where I put it</option><option value="600">Re-center after 10 minutes outside it</option><option value="3600">Re-center after 1 hour outside it</option><option value="21600">Re-center after 6 hours outside it</option><option value="86400">Re-center after 24 hours outside it</option></select>
-        </div>
-        <button class="full" id="mintBtn" disabled>Pick a pool</button>
-        <div class="note" id="buildNote">You only pay for what the ladder uses.</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="mine">
-    <div class="sec-head"><div><h2>My ladders</h2><p>Each one is an NFT in your wallet. Proceeds, fees and rewards wait for you until you take them.</p></div><button class="ghost small" id="refreshBtn">Refresh</button></div>
-    <div class="positions" id="posList"><div class="card empty">Connect a wallet to see your ladders.</div></div>
-  </section>
-
-  <section class="block" id="proof">
-    <div class="sec-head"><div><h2>What the backtest found</h2><p>25 memecoins picked at random from Elysium launches with real first-day trading, replayed swap by swap.</p></div></div>
-    <div class="proof">
-      <div class="card"><div class="hint">One-way sell ladder, bid-ask ×10</div><div class="big g">23 / 25</div><div class="hint">beat simply holding the coin, by +148% on average. Settling a minute late still won 18 of 25.</div></div>
-      <div class="card"><div class="hint">Classic two-way ladder, same shape</div><div class="big">0 / 25</div><div class="hint">beat holding. On the way down it buys the coin back at the same prices it sold.</div></div>
-      <div class="card"><div class="hint">Most launches</div><div class="big">98%</div><div class="hint">never reach 200 trades on their first day. Ladders help on coins people actually trade.</div></div>
-    </div>
-    <div class="note">Backtests replay the past; they don't promise the future. Results assume your ladder is small next to the pool and that filled steps get settled within about a second (a minute was tested too). Code and data in the repo.</div>
-  </section>
-
-  <section class="block" id="rewards">
-    <div class="sec-head"><div><h2>Rewards</h2><p>Projects pay for liquidity in their pool. It streams to Evergreen ladders near the price over 7 days.</p></div></div>
-    <div class="grid">
-      <div class="card"><h3>Streaming in this pool</h3><div id="streams" class="hint">Pick a pool first.</div></div>
-      <div class="card"><h3>Fund this pool</h3>
-        <div class="field" style="margin-top:0"><label>Reward token</label><input id="fundToken" placeholder="0x… (default: the pool's token · or WHYPE / EVG)" spellcheck="false" style="width:100%" /></div>
-        <div class="field"><label>Amount</label><div class="amt"><input id="fundAmt" inputmode="decimal" placeholder="0.0" /><span class="sym" id="fundSym">–</span></div></div>
-        <button class="full" id="fundBtn" disabled>Fund rewards</button>
-        <div class="note">Streams evenly over 7 days. Adding more restarts the 7 days with everything that's left. Taxed tokens work: only what arrives counts.</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="stake">
-    <div class="sec-head"><div><h2>Stake EVG</h2><p>Staked EVG boosts your share of rewards in every pool, up to 2×.</p></div></div>
-    <div class="grid">
-      <div class="card">
-        <div class="kv"><span>Wallet</span><span id="evgBal">–</span></div>
-        <div class="kv"><span>Staked</span><span id="evgStaked">–</span></div>
-        <div class="kv"><span>Share of all staked EVG</span><span id="evgShare">–</span></div>
-        <div class="kv hidden" id="pendingRow"><span>Unstaking</span><span id="evgPending">–</span></div>
-      </div>
-      <div class="card">
-        <div class="amt"><input id="stakeAmt" inputmode="decimal" placeholder="0.0" /><a id="stakeMax">Max</a><span class="sym">EVG</span></div>
-        <div class="row" style="margin-top:12px"><button id="stakeBtn" style="flex:1" disabled>Stake</button><button class="ghost" id="unstakeBtn" style="flex:1" disabled>Unstake</button></div>
-        <button class="ghost full hidden" id="withdrawEvgBtn">Withdraw unstaked EVG</button>
-        <div class="note">After staking or unstaking, your ladders' boosts update automatically. Unstaked EVG unlocks after 7 days.</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="how">
-    <div class="sec-head"><div><h2>How it works</h2></div></div>
+  <section class="block">
+    <div class="sec-head"><div><h2>How it works</h2><p>Three steps. No order books, no bots of your own, no one holding your coins.</p></div></div>
     <div class="steps">
-      <div class="step"><div class="n">01</div><h4>Pick a pool</h4><p>Any Uniswap v4 pool on Elysium, including launchpad pools in native HYPE.</p></div>
-      <div class="step"><div class="n">02</div><h4>Set your ladder</h4><p>Choose how far up to sell (or down to buy) and the shape. Bid-ask sells more the higher it goes.</p></div>
-      <div class="step"><div class="n">03</div><h4>Steps fill and lock</h4><p>When the price runs through a step, it's settled: pulled out so it can't trade back. Anyone can settle; it only fills your own order at your own price.</p></div>
-      <div class="step"><div class="n">04</div><h4>Take the proceeds</h4><p>Withdraw what sold, collect fees, claim rewards, or close the whole ladder. 0% protocol fee.</p></div>
+      <div class="step">
+        <svg viewBox="0 0 300 92" aria-hidden="true">
+          <rect x="10" y="22" width="280" height="48" rx="10" fill="none" stroke="var(--line-2)"/>
+          <circle cx="40" cy="46" r="12" fill="var(--mint)"/><circle cx="56" cy="46" r="12" fill="var(--leaf-2)" stroke="var(--panel)" stroke-width="3"/>
+          <rect x="80" y="38" width="110" height="7" rx="3.5" fill="var(--text)" opacity=".8"/><rect x="80" y="51" width="70" height="6" rx="3" fill="var(--faint)"/>
+          <rect x="226" y="36" width="52" height="20" rx="6" fill="var(--mint-soft)" stroke="var(--mint-line)"/><text x="252" y="50" text-anchor="middle" font-size="10" font-family="JetBrains Mono" fill="var(--mint)">v4</text>
+        </svg>
+        <div class="n">01</div><h4>Pick your coin's pool</h4><p>Any Uniswap v4 pool on Elysium, including launchpad pools paired with native HYPE.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 300 92" aria-hidden="true">
+          <line x1="10" y1="84" x2="290" y2="84" stroke="var(--line-2)"/><line x1="70" y1="10" x2="70" y2="84" stroke="var(--text)" stroke-width="2"/>
+          <g fill="var(--mint)">
+            <rect x="80" y="74" width="18" height="10" rx="3"/><rect x="102" y="66" width="18" height="18" rx="3"/><rect x="124" y="58" width="18" height="26" rx="3"/><rect x="146" y="50" width="18" height="34" rx="3"/>
+            <rect x="168" y="42" width="18" height="42" rx="3"/><rect x="190" y="34" width="18" height="50" rx="3"/><rect x="212" y="26" width="18" height="58" rx="3"/><rect x="234" y="18" width="18" height="66" rx="3"/><rect x="256" y="10" width="18" height="74" rx="3"/>
+          </g>
+        </svg>
+        <div class="n">02</div><h4>Set a ladder above the price</h4><p>Choose how high to sell and the shape. Bid-ask sells more the higher it goes, the best fit for pumps in our tests.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 300 92" aria-hidden="true">
+          <polyline points="10,80 50,74 90,52 130,30 160,14 190,40 230,70 290,76" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>
+          <g fill="var(--c-ladder)"><rect x="96" y="44" width="18" height="10" rx="3"/><rect x="122" y="28" width="18" height="10" rx="3"/><rect x="150" y="12" width="18" height="10" rx="3"/></g>
+          <text x="196" y="22" font-size="11" font-family="JetBrains Mono" fill="var(--mint)">+HYPE locked</text>
+        </svg>
+        <div class="n">03</div><h4>Each filled step locks in</h4><p>When the price runs through a step, it's pulled out of the pool as HYPE within seconds. The dump can't take it back.</p>
+      </div>
     </div>
   </section>
 
   <section class="block">
-    <div class="sec-head"><div><h2>FAQ</h2></div></div>
-    <details><summary>Why one-way?</summary><p>A normal liquidity position sells on the way up and buys back on the way down, so after a pump and dump it ends where it started. One-way steps are settled once filled, so they stay sold. In our backtest that's the difference between beating holding in 0 of 25 coins and 23 of 25.</p></details>
-    <details><summary>Who settles filled steps?</summary><p>Anyone. Evergreen runs a keeper bot that checks every couple of seconds, and anyone else can run one too. You can also press Settle yourself. Settling can't hurt you: it only executes your own step at your own price.</p></details>
-    <details><summary>Do launchpad pools pay fees?</summary><p>Mostly no. Their hooks keep most trading fees, so there your gain comes from selling into the pump and from project rewards, not from fees.</p></details>
-    <details><summary>Who holds my funds?</summary><p>Your ladder sits in the Uniswap pool, recorded under your NFT. Only the NFT's owner can withdraw, collect or close. The protocol takes nothing.</p></details>
-    <details><summary>Is it audited?</summary><p>Not yet. Evergreen is unaudited software. Don't deposit more than you can afford to lose.</p></details>
+    <div class="sec-head"><div><h2>Three ways to use it</h2><p>Same ladder, pointed where you need it.</p></div></div>
+    <div class="uses">
+      <a class="use" href="build.html"><span class="ic">📈</span><h4>Sell the pump</h4><p>Hold a memecoin? Ladder it up to 10× and take profit step by step on the way up.</p><span class="go">Build a sell ladder →</span></a>
+      <a class="use" href="build.html"><span class="ic">🪂</span><h4>Buy the dip</h4><p>Hold HYPE? Ladder it below the price and buy a coin you like as it falls, at prices you chose.</p><span class="go">Build a buy ladder →</span></a>
+      <a class="use" href="rewards.html"><span class="ic">🌲</span><h4>Earn rewards</h4><p>Projects pay for liquidity near the price. Stake EVG to boost your share up to 2×.</p><span class="go">How rewards work →</span></a>
+    </div>
   </section>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>25 real coins, replayed</h2><p>Random Elysium memecoins with real first-day trading. <span class="legend" style="display:inline-flex;margin:0 0 0 6px"><span><i class="line" style="background:var(--c-ladder)"></i>Ladder</span><span><i class="dash" style="color:var(--c-hold)"></i>Holding</span></span></p></div><a class="btn ghost small" href="results.html"><span id="sparkSum">23 of 25 beat holding</span> →</a></div>
+    <div class="spark-grid" id="sparks"></div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>Questions</h2></div></div>
+    <details><summary>Is this liquidity pool management?</summary><p>Yes. Your coins sit as real liquidity in the coin's Uniswap v4 pool, shaped the way you choose. The difference is one-way mode: once the price passes a step, Evergreen pulls it out so it can't trade back. That's how it keeps the profit instead of handing it back on the dump.</p></details>
+    <details><summary>Why one-way?</summary><p>Normal liquidity sells on the way up and buys back on the way down, so after a pump and dump it ends where it started. In our backtest that's the difference between beating holding in 0 of 25 coins and 23 of 25.</p></details>
+    <details><summary>Who locks in filled steps?</summary><p>Anyone. Evergreen runs a keeper bot that checks every couple of seconds, and you can press the button yourself. It can't hurt you: it only executes your own step at your own price.</p></details>
+    <details><summary>Who holds my funds?</summary><p>Your ladder sits in the Uniswap pool under your NFT. Only the NFT's owner can withdraw or close it. Evergreen takes no fee.</p></details>
+    <details><summary>Is it audited?</summary><p>Not yet. Evergreen launches on Elysium mainnet after a security audit. Until then, this site is a preview.</p></details>
+  </section>
+
+  <section class="block">
+    <div class="cta-band">
+      <div><h3>Try the ladder builder</h3><p>Drag the what-if slider to see what a pump would lock in for you.</p></div>
+      <a class="btn lg" href="build.html">Open the builder</a>
+    </div>
+  </section>
+
 </div></main>
-
-<footer><div class="wrap"><span>Evergreen is unaudited software. Use at your own risk.</span><span>0% protocol fee · you keep every fee</span></div></footer>
-<div class="toasts" id="toasts"></div>
-
-<script src="./config.js"></script>
-<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="./config.local.js"><\/script>');</script>
-<script type="module">
-import {
-  createPublicClient, createWalletClient, custom, http, parseAbi, parseAbiItem, formatUnits, parseUnits,
-  defineChain, getAddress, encodeAbiParameters, keccak256, isAddress,
-} from "https://esm.sh/viem@2.21.55";
-
-const CFG = window.EVERGREEN_CONFIG || {};
-const $ = (id) => document.getElementById(id);
-const ZERO = "0x0000000000000000000000000000000000000000";
-const MAX_UINT = 2n ** 256n - 1n;
-
-// ------------------------------------------------------------------ ABIs
-const POOLKEY = "struct PoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }";
-const posAbi = parseAbi([POOLKEY,
-  "struct MintParams { PoolKey key; uint8 shape; uint8 below; uint8 above; int24 binWidth; uint32 wait; uint256 amount0; uint256 amount1; int24 maxTickMove; int24 expectedTick; address recipient; bool oneWay; }",
-  "struct Position { PoolKey key; uint8 shape; uint8 below; uint8 above; int24 binWidth; int24 anchor; uint32 wait; uint64 outSince; bool oneWay; uint256 owed0; uint256 owed1; uint256 idle0; uint256 idle1; }",
-  "function mint(MintParams p) payable returns (uint256)",
-  "function reshape(uint256 id)", "function settle(uint256 id) returns (uint256)",
-  "function collect(uint256 id, address to) returns (uint256, uint256)",
-  "function harvest(uint256 id, address to) returns (uint256, uint256)",
-  "function close(uint256 id, address to, uint256 min0, uint256 min1) returns (uint256, uint256)",
-  "function slot0(PoolKey key) view returns (uint160 sqrtPriceX96, int24 tick)",
-  "function positions(uint256 id) view returns (Position)",
-  "function principal(uint256 id) view returns (uint256, uint256)",
-  "function binLiquidity(uint256 id) view returns (uint128[])",
-  "function span(uint256 id) view returns (int24, int24)",
-  "function settleable(uint256 id) view returns (uint256)",
-  "function ownerOf(uint256 id) view returns (address)",
-  "function nextId() view returns (uint256)",
-  "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
-  "error BadParams()", "error NotDue()", "error Slippage()", "error WrongValue()",
-]);
-const rewardsAbi = parseAbi([POOLKEY,
-  "function fund(PoolKey key, address token, uint256 amount)",
-  "function poke(uint256 id)",
-  "function claim(uint256 id, address to) returns (uint256[])",
-  "function poolInfo(bytes32 poolId) view returns (uint256 totalWeight, uint256 totalWorking, address[] tokens)",
-  "function streams(bytes32 poolId, address token) view returns (uint256 rate, uint64 finish, uint64 last, uint256 perWorkingX128, uint256 unallocated)",
-  "function earned(uint256 id, address token) view returns (uint256)",
-  "error TooManyTokens()", "error TokenNotAllowed()", "error ZeroAmount()", "error NotOwner()",
-]);
-const erc20Abi = parseAbi([
-  "function symbol() view returns (string)", "function decimals() view returns (uint8)",
-  "function balanceOf(address) view returns (uint256)", "function allowance(address, address) view returns (uint256)",
-  "function approve(address, uint256) returns (bool)",
-]);
-const stakingAbi = parseAbi([
-  "function totalStaked() view returns (uint256)", "function stakeOf(address) view returns (uint256)",
-  "function pendingUnstake(address) view returns (uint256 amount, uint256 readyAt)",
-  "function stake(uint256)", "function requestUnstake(uint256)", "function withdraw()",
-  "error ZeroAmount()", "error InsufficientStake()", "error NotReady()",
-]);
-const swapAbi = parseAbi([POOLKEY,
-  "struct SwapParams { bool zeroForOne; int256 amountSpecified; uint160 sqrtPriceLimitX96; }",
-  "struct TestSettings { bool takeClaims; bool settleUsingBurn; }",
-  "function swap(PoolKey key, SwapParams params, TestSettings settings, bytes hookData) payable returns (int256)",
-]);
-const INIT_EVENT = parseAbiItem("event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)");
-
-const FRIENDLY = {
-  NotDue: "Nothing to do yet.", Slippage: "The price moved too much. Try again.",
-  BadParams: "Those settings don't work for this pool.", WrongValue: "The HYPE sent doesn't match the amount.",
-  NotOwner: "Only the ladder's owner can claim.", TooManyTokens: "This pool already has 5 reward tokens.",
-  TokenNotAllowed: "Rewards can only be paid in this pool's own tokens, WHYPE or EVG.",
-  ZeroAmount: "Enter an amount first.", NotReady: "Your unstaked EVG is still in its 7-day cooldown.",
-  InsufficientStake: "You don't have that much EVG staked.",
-};
-
-// ------------------------------------------------------------------ state
-const chain = defineChain({
-  id: CFG.chainId, name: CFG.chainName || "Chain",
-  nativeCurrency: { name: CFG.nativeSymbol || "HYPE", symbol: CFG.nativeSymbol || "HYPE", decimals: 18 },
-  rpcUrls: { default: { http: [CFG.rpcUrl] } },
-});
-const pub = createPublicClient({ chain, transport: http(CFG.rpcUrl) });
-let wallet = null, account = null;
-let pool = null;   // { key, id, t0, t1, tick, sqrtP, bal0, bal1 }
-const B = { oneWay: 1, side: "t1", shape: 2, mult: 10, bins: 20 };
-const tokenCache = {};
-
-// ------------------------------------------------------------------ helpers
-const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
-const fmt = (v, d = 18, max = 4) => {
-  if (v === undefined || v === null) return "–";
-  const n = Number(formatUnits(v, d));
-  if (n === 0) return "0";
-  if (n < 10 ** -max) return "<" + (10 ** -max).toFixed(max);
-  return n.toLocaleString(undefined, { maximumFractionDigits: n >= 1000 ? 2 : max });
-};
-const fmtNum = (n) => !isFinite(n) ? "–" : n === 0 ? "0" : n >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 })
-  : n >= 1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : n.toPrecision(3);
-const parse = (s, d) => { try { return s && Number(s) > 0 ? parseUnits(s.trim(), d) : 0n; } catch { return 0n; } };
-const poolIdOf = (k) => keccak256(encodeAbiParameters(
-  [{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "int24" }, { type: "address" }],
-  [k.currency0, k.currency1, k.fee, k.tickSpacing, k.hooks]));
-const tokColor = (a) => a === ZERO ? "#3ddc84" : `hsl(${parseInt(a.slice(2, 8), 16) % 360} 65% 62%)`;
-const icon = (t) => `<span style="background:${tokColor(t.address)}">${t.symbol.slice(0, 2)}</span>`;
-const pairHtml = (t0, t1) => `<span class="tok"><span class="tok-icons">${icon(t1)}${icon(t0)}</span>${t1.symbol} / ${t0.symbol}</span>`;
-// Price of token1 in token0 (e.g. MEME priced in HYPE) at a tick.
-const coinPrice = (tick, t0, t1) => 1 / (Math.pow(1.0001, tick) * 10 ** (t0.decimals - t1.decimals));
-
-async function token(address) {
-  if (tokenCache[address]) return tokenCache[address];
-  if (address === ZERO) return (tokenCache[address] = { address, symbol: CFG.nativeSymbol || "HYPE", decimals: 18, native: true });
-  const [symbol, decimals] = await Promise.all([
-    pub.readContract({ address, abi: erc20Abi, functionName: "symbol" }).catch(() => short(address)),
-    pub.readContract({ address, abi: erc20Abi, functionName: "decimals" }).catch(() => 18),
-  ]);
-  return (tokenCache[address] = { address, symbol, decimals: Number(decimals) });
-}
-const balanceOf = (t, who) => t.native ? pub.getBalance({ address: who })
-  : pub.readContract({ address: t.address, abi: erc20Abi, functionName: "balanceOf", args: [who] });
-
-function toast(msg, kind = "", ms = 6000) {
-  const el = document.createElement("div");
-  el.className = "toast " + kind; el.innerHTML = msg; $("toasts").appendChild(el);
-  if (ms) setTimeout(() => el.remove(), ms);
-  return el;
-}
-function errMsg(e) {
-  const name = e?.cause?.data?.errorName || e?.data?.errorName || e?.cause?.cause?.data?.errorName;
-  if (name && FRIENDLY[name]) return FRIENDLY[name];
-  if (/rejected|denied/i.test(e?.shortMessage || e?.message || "")) return "You cancelled the transaction.";
-  return e?.shortMessage || e?.message || "Something went wrong.";
-}
-const STEPS = ["Checking the transaction", "Confirm in your wallet", "Waiting for the block"];
-const setStep = (el, label, i) => el.innerHTML = `<b>${label}</b><ol>${STEPS.map((s, j) => `<li class="${j < i ? "done" : j === i ? "now" : ""}">${s}</li>`).join("")}</ol>`;
-
-async function send(label, req) {
-  if (!wallet) { toast("Connect a wallet first.", "err"); return false; }
-  const t = toast("", "pending", 0); setStep(t, label, 0);
-  try {
-    const { request, result } = await pub.simulateContract({ account, ...req });
-    setStep(t, label, 1);
-    const hash = await wallet.writeContract(request);
-    setStep(t, label, 2);
-    const rcpt = await pub.waitForTransactionReceipt({ hash });
-    if (rcpt.status !== "success") throw new Error("Transaction reverted");
-    t.remove();
-    const link = CFG.explorer ? ` <a href="${CFG.explorer}/tx/${hash}" target="_blank" rel="noopener">View</a>` : "";
-    toast(label + " done." + link, "ok");
-    return result ?? true;
-  } catch (e) { t.remove(); toast(label + " failed: " + errMsg(e), "err", 9000); return false; }
-}
-async function approve(t, spender, amount) {
-  if (t.native || amount === 0n) return true;
-  const cur = await pub.readContract({ address: t.address, abi: erc20Abi, functionName: "allowance", args: [account, spender] });
-  return cur >= amount || send(`Approve ${t.symbol}`, { address: t.address, abi: erc20Abi, functionName: "approve", args: [spender, MAX_UINT] });
-}
-
-// ------------------------------------------------------------------ wallet
-async function connect() {
-  try {
-    if (window.ethereum) {
-      const [addr] = await window.ethereum.request({ method: "eth_requestAccounts" });
-      const hex = "0x" + CFG.chainId.toString(16);
-      try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] }); }
-      catch (e) {
-        if (e.code !== 4902) throw e;
-        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: hex, chainName: chain.name, rpcUrls: [CFG.rpcUrl], nativeCurrency: chain.nativeCurrency, blockExplorerUrls: CFG.explorer ? [CFG.explorer] : undefined }] });
-      }
-      account = getAddress(addr);
-      wallet = createWalletClient({ account, chain, transport: custom(window.ethereum) });
-      window.ethereum.on?.("accountsChanged", () => location.reload());
-      window.ethereum.on?.("chainChanged", () => location.reload());
-    } else if (CFG.chainId === 31337) {
-      const accts = await pub.request({ method: "eth_accounts" });
-      account = getAddress(accts[0]);
-      wallet = createWalletClient({ account, chain, transport: http(CFG.rpcUrl) });
-      toast("No browser wallet found. Using a local Anvil test account.", "", 5000);
-    } else return toast("No wallet found. Install a browser wallet such as Rabby or MetaMask.", "err");
-    $("connectBtn").textContent = short(account); $("connectBtn").classList.add("ghost");
-    await Promise.all([renderBuilder(), loadPositions(), loadStaking(), loadStreams()]);
-  } catch (e) { toast("Couldn't connect: " + errMsg(e), "err"); }
-}
-
-// ------------------------------------------------------------------ pools
-async function poolFromKey(key) {
-  const [t0, t1] = await Promise.all([token(key.currency0), token(key.currency1)]);
-  const [sqrtP, tick] = await pub.readContract({ address: CFG.positions, abi: posAbi, functionName: "slot0", args: [key] });
-  return { key, id: poolIdOf(key), t0, t1, tick, sqrtP };
-}
-
-async function findPools(addr) {
-  if (!isAddress(addr)) return toast("That isn't a token address.", "err");
-  const a = getAddress(addr);
-  $("poolList").innerHTML = `<div class="hint">Searching…</div>`;
-  try {
-    const base = { address: CFG.poolManager, event: INIT_EVENT, fromBlock: BigInt(CFG.fromBlock || 0), toBlock: "latest" };
-    const logs = (await Promise.all([pub.getLogs({ ...base, args: { currency1: a } }), pub.getLogs({ ...base, args: { currency0: a } })])).flat();
-    if (!logs.length) { $("poolList").innerHTML = `<div class="hint">No Uniswap v4 pools found for that token.</div>`; return; }
-    const found = await Promise.all(logs.slice(0, 12).map((l) => poolFromKey({
-      currency0: l.args.currency0, currency1: l.args.currency1, fee: l.args.fee, tickSpacing: l.args.tickSpacing, hooks: l.args.hooks,
-    })));
-    showPoolList(found);
-  } catch (e) { $("poolList").innerHTML = `<div class="hint">Couldn't search: ${errMsg(e)}</div>`; }
-}
-
-function showPoolList(pools) {
-  const list = $("poolList");
-  list.innerHTML = "";
-  for (const p of pools) {
-    const b = document.createElement("button");
-    b.className = "pool-opt" + (pool && pool.id === p.id ? " sel" : "");
-    b.dataset.id = p.id;
-    const fee = p.key.fee === 0x800000 ? "dynamic fee" : (p.key.fee / 10000).toFixed(2) + "% fee";
-    const hook = p.key.hooks === ZERO ? `<span class="tag">no hook</span>` : `<span class="tag a">hook ${short(p.key.hooks)}</span>`;
-    b.innerHTML = `${pairHtml(p.t0, p.t1)}<span class="row" style="gap:6px"><span class="tag g">${fee}</span>${hook}</span>`;
-    b.onclick = () => selectPool(p);
-    list.appendChild(b);
-  }
-}
-
-async function selectPool(p) {
-  pool = p;
-  document.querySelectorAll(".pool-opt").forEach((el) => el.classList.toggle("sel", el.dataset.id === p.id));
-  $("pairName").innerHTML = pairHtml(p.t0, p.t1);
-  for (const id of ["sym0", "amt0Lbl", "lgT0"]) $(id).textContent = p.t0.symbol;
-  for (const id of ["sym1", "amt1Lbl", "lgT1"]) $(id).textContent = p.t1.symbol;
-  $("sideT1").textContent = `Sell ${p.t1.symbol} pumps`; $("sideT0").textContent = `Buy ${p.t1.symbol} dips`;
-  $("fundSym").textContent = p.t1.symbol;
-  $("demoRow").classList.toggle("hidden", !(CFG.chainId === 31337 && CFG.swapRouter));
-  await refreshPool();
-  loadStreams();
-}
-
-async function refreshPool() {
-  if (!pool) return;
-  const [sqrtP, tick] = await pub.readContract({ address: CFG.positions, abi: posAbi, functionName: "slot0", args: [pool.key] });
-  pool.tick = tick; pool.sqrtP = sqrtP;
-  $("priceLine").innerHTML = `1 ${pool.t1.symbol} = <b>${fmtNum(coinPrice(tick, pool.t0, pool.t1))}</b> ${pool.t0.symbol}`;
-  renderBuilder();
-}
-
-// ------------------------------------------------------------------ builder
-const SHAPE_HINT = [
-  "Spot: the same amount on every step.",
-  "Curve: most of it near today's price. Sells early; little left for a big run.",
-  "Bid-ask: most of it far from today's price. Sells more the higher it goes. Best for memecoins in our backtests.",
-];
-const MODE_HINT = [
-  "Classic LP: steps trade both ways, so a pump-and-dump ends roughly where it started. You earn fees.",
-  "Each step stays sold (or bought) once the price runs through it. A keeper settles it within seconds; you can too.",
-];
-const weight = (shape, d, n) => shape === 0 ? 1 : shape === 1 ? n + 1 - d : d;
-
-function layout() {
-  // Same math as EvergreenPositions: `bins` per side around floor(tick), widths in tickSpacing.
-  const sp = pool.key.tickSpacing;
-  const half = Math.log(B.mult) / Math.log(1.0001);
-  const width = Math.max(sp, Math.floor(half / B.bins / sp) * sp);
-  let f = Math.trunc(pool.tick / sp); if (pool.tick < 0 && pool.tick % sp !== 0) f--; f *= sp;
-  return { width, lower: f - B.bins * width, upper: f + sp + B.bins * width };
-}
-
-async function renderBuilder() {
-  $("shapeHint").textContent = SHAPE_HINT[B.shape];
-  $("modeHint").textContent = MODE_HINT[B.oneWay];
-  // One-way ladders can't auto-trail (the contract refuses): re-centering would re-spend locked-in proceeds.
-  $("wait").disabled = B.oneWay === 1;
-  if (B.oneWay === 1) $("wait").value = "0";
-  $("rangeLbl").textContent = B.side === "t1" ? `sell up to ${B.mult}× today's price` : B.side === "t0" ? `buy down to 1/${B.mult} of today's price` : `from 1/${B.mult} to ${B.mult}× today's price`;
-  $("binsLbl").textContent = B.bins;
-  $("amt0Field").classList.toggle("hidden", B.side === "t1");
-  $("amt1Field").classList.toggle("hidden", B.side === "t0");
-  const pv = $("preview");
-  if (!pool) { pv.innerHTML = ""; return; }
-  const L = layout();
-  const n = B.bins, sum = B.shape === 0 ? n : n * (n + 1) / 2;
-  const hasT1 = B.side !== "t0", hasT0 = B.side !== "t1";
-  // Axis: coin price rising to the right. Token0 (HYPE) steps buy below today's coin price (left),
-  // token1 (coin) steps sell above it (right).
-  const left = [], right = [];
-  for (let d = n; d >= 1; d--) left.push({ cls: hasT0 ? "t0" : "off", h: weight(B.shape, d, n) / sum });
-  for (let d = 1; d <= n; d++) right.push({ cls: hasT1 ? "t1" : "off", h: weight(B.shape, d, n) / sum });
-  const all = [...left, ...right];
-  const maxH = Math.max(...all.map((b) => b.h));
-  const bar = (b) => `<div class="bar ${b.cls}" style="height:${b.cls === "off" ? 2 : Math.max(4, b.h / maxH * 150)}px"></div>`;
-  pv.innerHTML = left.map(bar).join("") + `<div class="now"><span>now</span></div>` + right.map(bar).join("");
-  $("pvLo").textContent = fmtNum(coinPrice(L.upper, pool.t0, pool.t1));
-  $("pvMid").textContent = fmtNum(coinPrice(pool.tick, pool.t0, pool.t1)) + " " + pool.t0.symbol;
-  $("pvHi").textContent = fmtNum(coinPrice(L.lower, pool.t0, pool.t1));
-
-  const btn = $("mintBtn");
-  if (!account) { btn.disabled = true; btn.textContent = "Connect wallet to build"; return; }
-  const [b0, b1] = await Promise.all([balanceOf(pool.t0, account), balanceOf(pool.t1, account)]);
-  pool.bal0 = b0; pool.bal1 = b1;
-  $("max0").textContent = `Balance: ${fmt(b0, pool.t0.decimals)}`;
-  $("max1").textContent = `Balance: ${fmt(b1, pool.t1.decimals)}`;
-  updateMintBtn();
-}
-
-function amounts() {
-  return {
-    a0: B.side === "t1" ? 0n : parse($("amt0").value, pool.t0.decimals),
-    a1: B.side === "t0" ? 0n : parse($("amt1").value, pool.t1.decimals),
-  };
-}
-function updateMintBtn() {
-  const btn = $("mintBtn");
-  if (!pool || !account) return;
-  const { a0, a1 } = amounts();
-  if (a0 === 0n && a1 === 0n) { btn.disabled = true; btn.textContent = "Enter an amount"; return; }
-  if (a0 > pool.bal0) { btn.disabled = true; btn.textContent = `Not enough ${pool.t0.symbol}`; return; }
-  if (a1 > pool.bal1) { btn.disabled = true; btn.textContent = `Not enough ${pool.t1.symbol}`; return; }
-  btn.disabled = false;
-  btn.textContent = B.side === "t1" ? `Create sell ladder` : B.side === "t0" ? "Create buy ladder" : "Create ladder";
-}
-
-async function doMint() {
-  await refreshPool();
-  const { a0, a1 } = amounts();
-  const L = layout();
-  if (!(await approve(pool.t0, CFG.positions, a0))) return;
-  if (!(await approve(pool.t1, CFG.positions, a1))) return;
-  const params = {
-    key: pool.key, shape: B.shape, below: a1 > 0n ? B.bins : 0, above: a0 > 0n ? B.bins : 0, binWidth: L.width,
-    wait: Number($("wait").value), amount0: a0, amount1: a1, maxTickMove: 300, expectedTick: pool.tick,
-    recipient: account, oneWay: B.oneWay === 1,
-  };
-  const id = await send("Create ladder", { address: CFG.positions, abi: posAbi, functionName: "mint", args: [params], value: pool.t0.native ? a0 : 0n });
-  if (id) {
-    $("amt0").value = ""; $("amt1").value = "";
-    if (CFG.rewards) await send("Join rewards", { address: CFG.rewards, abi: rewardsAbi, functionName: "poke", args: [id] });
-    await Promise.all([refreshPool(), loadPositions(), loadStreams(), loadStats()]);
-  }
-}
-
-// ------------------------------------------------------------------ my ladders
-async function myIds() {
-  const logs = await pub.getLogs({ address: CFG.positions, event: posAbi.find((x) => x.name === "Transfer"), args: { to: account }, fromBlock: BigInt(CFG.fromBlock || 0), toBlock: "latest" });
-  const ids = [...new Set(logs.map((l) => l.args.tokenId))];
-  const owners = await Promise.all(ids.map((id) => pub.readContract({ address: CFG.positions, abi: posAbi, functionName: "ownerOf", args: [id] }).catch(() => null)));
-  return ids.filter((_, i) => owners[i] && getAddress(owners[i]) === account);
-}
-
-async function loadPositions() {
-  if (!account) return;
-  const ids = await myIds();
-  if (!ids.length) { $("posList").innerHTML = `<div class="card empty">No ladders yet. Build one above.</div>`; return; }
-  const cards = await Promise.all(ids.map(positionCard));
-  $("posList").innerHTML = ""; cards.forEach((c) => $("posList").appendChild(c));
-}
-
-async function positionCard(id) {
-  const r = (fn) => pub.readContract({ address: CFG.positions, abi: posAbi, functionName: fn, args: [id] });
-  const [p, prin, liq, span, ready] = await Promise.all([r("positions"), r("principal"), r("binLiquidity"), r("span"), r("settleable")]);
-  const pl = await poolFromKey(p.key);
-  let fees = [p.owed0, p.owed1];
-  try { fees = (await pub.simulateContract({ account, address: CFG.positions, abi: posAbi, functionName: "collect", args: [id, account] })).result; } catch {}
-  const inRange = pl.tick >= span[0] && pl.tick < span[1];
-  const px = coinPrice(pl.tick, pl.t0, pl.t1);
-  const worth = Number(formatUnits(prin[0], pl.t0.decimals)) + Number(formatUnits(prin[1], pl.t1.decimals)) * px;
-  let rewardsTxt = "0";
-  if (CFG.rewards) {
-    const [, , tokens] = await pub.readContract({ address: CFG.rewards, abi: rewardsAbi, functionName: "poolInfo", args: [pl.id] });
-    const earned = await Promise.all(tokens.map(async (t) => [await token(t), await pub.readContract({ address: CFG.rewards, abi: rewardsAbi, functionName: "earned", args: [id, t] })]));
-    rewardsTxt = earned.filter(([, e]) => e > 0n).map(([t, e]) => `${fmt(e, t.decimals)} ${t.symbol}`).join(" + ") || "0";
-  }
-  const steps = liq.length, live = liq.filter((x) => x > 0n).length;
-  const kind = p.below > 0 && p.above === 0 ? `Sell ladder` : p.above > 0 && p.below === 0 ? `Buy ladder` : "Ladder";
-  const maxL = liq.reduce((m, x) => x > m ? x : m, 1n);
-  // Same axis as the builder: HYPE (above) steps on the left, coin (below) steps on the right.
-  const leftBars = liq.slice(p.below).reverse().map((x) => ["t0", x]);
-  const rightBars = liq.slice(0, p.below).map((x) => ["t1", x]);
-  const bar = ([c, x]) => `<div class="bar ${x === 0n ? "off" : c}" style="height:${x === 0n ? 2 : Math.max(3, Number(x * 60n / maxL))}px"></div>`;
-  const hasProceeds = p.idle0 > 0n || p.idle1 > 0n;
-  const card = document.createElement("div");
-  card.className = "card pos-card";
-  card.innerHTML = `
-    <div class="top"><div><div class="name">${pairHtml(pl.t0, pl.t1)}</div>
-      <div class="hint">#${id} · ${kind} · ${p.oneWay ? "one-way" : "two-way"} · ${["spot", "curve", "bid-ask"][p.shape]} · ${live}/${steps} steps working</div></div>
-      <span class="tag ${ready > 0n ? "a" : live === 0 ? "g" : inRange ? "g" : ""}">${ready > 0n ? ready + " filled" : live === 0 ? (kind === "Buy ladder" ? "All bought" : "All sold") : inRange ? "In range" : "Waiting"}</span></div>
-    <div class="ladder">${leftBars.map(bar).join("")}<div class="now"></div>${rightBars.map(bar).join("")}</div>
-    <div class="kv"><span>Still on the ladder</span><span>${fmt(prin[0] - p.idle0, pl.t0.decimals)} ${pl.t0.symbol} + ${fmt(prin[1] - p.idle1, pl.t1.decimals)} ${pl.t1.symbol}</span></div>
-    ${p.oneWay ? `<div class="kv"><span>Locked-in proceeds</span><span>${fmt(p.idle0, pl.t0.decimals)} ${pl.t0.symbol}${p.idle1 > 0n ? ` + ${fmt(p.idle1, pl.t1.decimals)} ${pl.t1.symbol}` : ""}</span></div>` : ""}
-    <div class="kv"><span>Worth about</span><span>${fmtNum(worth)} ${pl.t0.symbol}</span></div>
-    <div class="kv"><span>Fees to collect</span><span>${fmt(fees[0], pl.t0.decimals)} ${pl.t0.symbol} + ${fmt(fees[1], pl.t1.decimals)} ${pl.t1.symbol}</span></div>
-    ${CFG.rewards ? `<div class="kv"><span>Rewards earned</span><span>${rewardsTxt}</span></div>` : ""}
-    <div class="actions">
-      ${ready > 0n ? `<button class="small" data-a="settle">Settle ${ready} filled</button>` : ""}
-      ${hasProceeds ? `<button class="small" data-a="harvest">Withdraw proceeds</button>` : ""}
-      <button class="small ghost" data-a="collect">Collect fees</button>
-      ${CFG.rewards && rewardsTxt !== "0" ? `<button class="small ghost" data-a="claim">Claim rewards</button>` : ""}
-      <button class="small ghost" data-a="reshape">Re-center</button>
-      <button class="small ghost" data-a="close">Close</button>
-    </div>`;
-  const act = {
-    settle: () => send("Settle filled steps", { address: CFG.positions, abi: posAbi, functionName: "settle", args: [id] }),
-    harvest: () => send("Withdraw proceeds", { address: CFG.positions, abi: posAbi, functionName: "harvest", args: [id, account] }),
-    collect: () => send("Collect fees", { address: CFG.positions, abi: posAbi, functionName: "collect", args: [id, account] }),
-    claim: () => send("Claim rewards", { address: CFG.rewards, abi: rewardsAbi, functionName: "claim", args: [id, account] }),
-    reshape: async () => (await send("Re-center ladder", { address: CFG.positions, abi: posAbi, functionName: "reshape", args: [id] }))
-      && CFG.rewards && send("Update rewards weight", { address: CFG.rewards, abi: rewardsAbi, functionName: "poke", args: [id] }),
-    close: async () => {
-      if (CFG.rewards && rewardsTxt !== "0") await send("Claim rewards", { address: CFG.rewards, abi: rewardsAbi, functionName: "claim", args: [id, account] });
-      const ok = await send("Close ladder", { address: CFG.positions, abi: posAbi, functionName: "close", args: [id, account, prin[0] * 98n / 100n, prin[1] * 98n / 100n] });
-      if (ok && CFG.rewards) await send("Leave rewards", { address: CFG.rewards, abi: rewardsAbi, functionName: "poke", args: [id] });
-    },
-  };
-  card.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => { await act[b.dataset.a](); await Promise.all([loadPositions(), refreshPool(), loadStats()]); }));
-  return card;
-}
-
-// ------------------------------------------------------------------ rewards
-async function loadStreams() {
-  if (!pool || !CFG.rewards) return;
-  const [, , tokens] = await pub.readContract({ address: CFG.rewards, abi: rewardsAbi, functionName: "poolInfo", args: [pool.id] });
-  if (!tokens.length) $("streams").innerHTML = "No rewards in this pool yet. Projects can fund it on the right.";
-  else {
-    const now = Math.floor(Date.now() / 1000);
-    const rows = await Promise.all(tokens.map(async (a) => {
-      const t = await token(a);
-      const s = await pub.readContract({ address: CFG.rewards, abi: rewardsAbi, functionName: "streams", args: [pool.id, a] });
-      const live = Number(s[1]) > now;
-      return `<div class="kv"><span>${t.symbol}</span><span>${live ? `${fmt(s[0] * 86400n, t.decimals)} / day · until ${new Date(Number(s[1]) * 1000).toLocaleDateString()}` : "finished"}</span></div>`;
-    }));
-    $("streams").innerHTML = rows.join("");
-  }
-  $("fundBtn").disabled = !account;
-  $("fundBtn").textContent = account ? "Fund rewards" : "Connect wallet to fund";
-}
-async function doFund() {
-  const addr = $("fundToken").value.trim() || pool.t1.address;
-  if (!isAddress(addr) || addr === ZERO) return toast("Rewards must be an ERC20 token (use WHYPE for HYPE).", "err");
-  const t = await token(getAddress(addr));
-  const amt = parse($("fundAmt").value, t.decimals);
-  if (!(await approve(t, CFG.rewards, amt))) return;
-  if (await send(`Fund ${t.symbol} rewards`, { address: CFG.rewards, abi: rewardsAbi, functionName: "fund", args: [pool.key, t.address, amt] })) {
-    $("fundAmt").value = ""; loadStreams();
-  }
-}
-
-// ------------------------------------------------------------------ staking
-async function loadStaking() {
-  if (!account || !CFG.staking) return;
-  const st = (fn, args) => pub.readContract({ address: CFG.staking, abi: stakingAbi, functionName: fn, args });
-  const [bal, staked, total, pending] = await Promise.all([
-    pub.readContract({ address: CFG.evg, abi: erc20Abi, functionName: "balanceOf", args: [account] }),
-    st("stakeOf", [account]), st("totalStaked"), st("pendingUnstake", [account]),
-  ]);
-  Object.assign(B, { evgBal: bal, staked });
-  $("evgBal").textContent = fmt(bal) + " EVG";
-  $("evgStaked").textContent = fmt(staked) + " EVG";
-  $("evgShare").textContent = total > 0n ? (Number(staked * 1_000_000n / total) / 10_000).toFixed(2) + "%" : "0%";
-  $("pendingRow").classList.toggle("hidden", pending[0] === 0n);
-  const ready = Number(pending[1]) * 1000 <= Date.now();
-  $("evgPending").textContent = `${fmt(pending[0])} EVG · ${ready ? "ready" : "unlocks " + new Date(Number(pending[1]) * 1000).toLocaleString()}`;
-  $("withdrawEvgBtn").classList.toggle("hidden", pending[0] === 0n || !ready);
-  const amt = parse($("stakeAmt").value, 18);
-  $("stakeBtn").disabled = amt === 0n || amt > bal;
-  $("unstakeBtn").disabled = amt === 0n || amt > staked;
-}
-async function pokeAll() {
-  if (!CFG.rewards) return;
-  for (const id of await myIds()) await send(`Update boost #${id}`, { address: CFG.rewards, abi: rewardsAbi, functionName: "poke", args: [id] });
-}
-
-// ------------------------------------------------------------------ stats & local demo
-async function loadStats() {
-  const n = (await pub.readContract({ address: CFG.positions, abi: posAbi, functionName: "nextId" })) - 1n;
-  $("tkPositions").textContent = $("hsPositions").textContent = n.toLocaleString();
-}
-async function demoSwap(pump) {
-  // Pumping the coin (token1) = buying it with token0 = zeroForOne, tick goes down.
-  const target = pool.tick + (pump ? -3000 : 3000);
-  const sqrtLimit = BigInt(Math.floor(Math.sqrt(Math.pow(1.0001, target)) * 2 ** 96));
-  if (!pump && !(await approve(pool.t1, CFG.swapRouter, MAX_UINT))) return;
-  await send(pump ? "Pump" : "Dump", {
-    address: CFG.swapRouter, abi: swapAbi, functionName: "swap",
-    args: [pool.key, { zeroForOne: pump, amountSpecified: -(10n ** 24n), sqrtPriceLimitX96: sqrtLimit }, { takeClaims: false, settleUsingBurn: false }, "0x"],
-    value: pump && pool.t0.native ? 30n * 10n ** 18n : 0n,
-  });
-  await Promise.all([refreshPool(), loadPositions()]);
-}
-
-// ------------------------------------------------------------------ wiring
-const seg = (ctl, key, cast = Number) => $(ctl).querySelectorAll("button").forEach((b) => (b.onclick = () => {
-  $(ctl).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  B[key] = cast(b.dataset.v); renderBuilder();
-}));
-seg("modeCtl", "oneWay"); seg("sideCtl", "side", String); seg("shapeCtl", "shape"); seg("rangeCtl", "mult");
-$("bins").oninput = (e) => { B.bins = Number(e.target.value); renderBuilder(); };
-$("amt0").oninput = $("amt1").oninput = updateMintBtn;
-$("max0").onclick = () => { if (pool?.bal0 !== undefined) { const keep = pool.t0.native ? 10n ** 16n : 0n; $("amt0").value = formatUnits(pool.bal0 > keep ? pool.bal0 - keep : 0n, pool.t0.decimals); updateMintBtn(); } };
-$("max1").onclick = () => { if (pool?.bal1 !== undefined) { $("amt1").value = formatUnits(pool.bal1, pool.t1.decimals); updateMintBtn(); } };
-$("mintBtn").onclick = doMint;
-$("searchBtn").onclick = () => findPools($("tokenSearch").value.trim());
-$("tokenSearch").onkeydown = (e) => e.key === "Enter" && findPools(e.target.value.trim());
-$("refreshBtn").onclick = () => loadPositions();
-$("fundBtn").onclick = doFund;
-$("connectBtn").onclick = () => (account ? null : connect());
-$("pumpBtn").onclick = () => demoSwap(true);
-$("dumpBtn").onclick = () => demoSwap(false);
-$("stakeAmt").oninput = loadStaking;
-$("stakeMax").onclick = () => { if (B.evgBal !== undefined) { $("stakeAmt").value = formatUnits(B.evgBal, 18); loadStaking(); } };
-$("stakeBtn").onclick = async () => {
-  const amt = parse($("stakeAmt").value, 18);
-  if (!(await approve({ address: CFG.evg, symbol: "EVG" }, CFG.staking, amt))) return;
-  if (await send("Stake EVG", { address: CFG.staking, abi: stakingAbi, functionName: "stake", args: [amt] })) { $("stakeAmt").value = ""; await pokeAll(); loadStaking(); }
-};
-$("unstakeBtn").onclick = async () => {
-  const amt = parse($("stakeAmt").value, 18);
-  if (await send("Unstake EVG", { address: CFG.staking, abi: stakingAbi, functionName: "requestUnstake", args: [amt] })) { $("stakeAmt").value = ""; await pokeAll(); loadStaking(); }
-};
-$("withdrawEvgBtn").onclick = async () => { await send("Withdraw EVG", { address: CFG.staking, abi: stakingAbi, functionName: "withdraw" }); loadStaking(); };
-
-// ------------------------------------------------------------------ boot
-(async () => {
-  $("tkChain").textContent = `${CFG.chainName || "–"} · ${CFG.chainId ?? "–"}`;
-  if (!CFG.positions) {
-    $("netName").textContent = "Coming soon"; $("tkLive").textContent = "Preview";
-    $("configError").innerHTML = "<b>Evergreen isn't live yet.</b><br>This is a preview. The contracts launch on Elysium mainnet after a security audit. Follow along on <a href=\"https://github.com/barricade-star/EverGreen\">GitHub</a>.";
-    $("configError").classList.remove("hidden");
-    $("connectBtn").disabled = true;
-    return;
-  }
-  try {
-    const id = await pub.getChainId();
-    $("netDot").classList.add("ok");
-    $("netName").textContent = id === CFG.chainId ? chain.name : `Wrong chain (${id})`;
-    renderBuilder();
-    await loadStats();
-    const picks = (await Promise.all((CFG.pools || []).map((p) => poolFromKey(p.key).catch(() => null)))).filter(Boolean);
-    if (picks.length) { showPoolList(picks); await selectPool(picks[0]); }
-    // Deep link for launchpads: ?token=0x… opens with that coin's pools found.
-    const linked = new URLSearchParams(location.search).get("token");
-    if (linked && isAddress(linked)) { $("tokenSearch").value = linked; await findPools(linked); location.hash = "#build"; }
-    // Local test chain only: ?local connects the built-in Anvil account without a wallet.
-    if (CFG.chainId === 31337 && !window.ethereum && new URLSearchParams(location.search).has("local")) await connect();
-    const tick = async () => { $("tkBlock").textContent = "#" + (await pub.getBlockNumber()).toLocaleString(); if (pool) await refreshPool(); };
-    await tick(); setInterval(() => tick().catch(() => {}), 8000);
-  } catch (e) {
-    $("netName").textContent = "Can't reach network";
-    $("configError").textContent = "Couldn't load data from " + CFG.rpcUrl + ". " + errMsg(e);
-    $("configError").classList.remove("hidden");
-  }
-})();
-</script>
+<script src="home.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

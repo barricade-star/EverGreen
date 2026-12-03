@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Build a Ladder</title>
+<meta name="description" content="Build a take-profit or buy-the-dip ladder on any Uniswap v4 pool on Elysium." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="build">
+<script src="shell.js"></script>
+<main><div class="wrap">
+  <div class="page-head">
+    <span class="eyebrow">Build</span>
+    <h1>Build a ladder</h1>
+    <p>Pick a pool, shape your ladder, and drag the what-if slider to see what a move would lock in.</p>
+    <div class="banner hidden" id="previewBanner">⏳ <span><b>Preview.</b> Evergreen isn't live yet, so the builder shows an example coin. Everything else works.</span></div>
+  </div>
+
+  <section class="block">
+    <div class="grid">
+      <div class="stack">
+        <div class="card">
+          <h3>1 · Choose a pool</h3>
+          <div class="row"><input id="tokenSearch" placeholder="Paste a token address (0x…)" spellcheck="false" aria-label="Token address" /><button class="ghost" id="searchBtn">Find pools</button></div>
+          <div class="pool-list" id="poolList"></div>
+        </div>
+        <div class="card glow">
+          <div class="row" style="justify-content:space-between">
+            <span class="tok" id="pairName">Pick a pool</span>
+            <span class="hint" id="priceLine"></span>
+          </div>
+          <div style="height:22px"></div>
+          <div class="ladder" id="preview"></div>
+          <div class="ladder-labels"><span id="pvLo">–</span><span id="pvMid">–</span><span id="pvHi">–</span></div>
+          <div class="legend">
+            <span><i style="background:var(--sell)"></i><span id="lgT1">Token</span> steps: sell as the price climbs</span>
+            <span><i style="background:var(--buy)"></i><span id="lgT0">HYPE</span> steps: buy as the price falls</span>
+            <span><i style="background:repeating-linear-gradient(135deg,var(--mint-3) 0 3px,transparent 3px 5px)"></i>Filled and locked in</span>
+          </div>
+          <div class="whatif-box">
+            <div class="head"><b>What if the price moves to…</b><span class="mono" id="wiPrice">–</span></div>
+            <input type="range" id="whatIf" min="-100" max="100" value="50" aria-label="What-if price move" style="margin-top:12px" />
+            <div class="outcome">
+              <div><div class="k" id="wiK1">–</div><div class="v" id="wiV1">–</div></div>
+              <div><div class="k" id="wiK2">–</div><div class="v" id="wiV2">–</div></div>
+              <div><div class="k" id="wiK3">–</div><div class="v" id="wiV3">–</div></div>
+            </div>
+            <div class="hint" id="wiExample" style="margin-top:10px"></div>
+          </div>
+          <div class="row hidden" id="demoRow" style="margin-top:14px">
+            <span class="hint">Local test chain:</span>
+            <button class="ghost small" id="pumpBtn">Pump the coin</button>
+            <button class="ghost small" id="dumpBtn">Dump the coin</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card sticky" style="position:sticky;top:84px">
+        <h3>2 · Shape it</h3>
+        <div class="field" style="margin-top:0"><label>Mode</label>
+          <div class="seg-ctl" id="modeCtl"><button data-v="1" class="on">One-way: keep profits</button><button data-v="0">Two-way: classic LP</button></div>
+        </div>
+        <div class="hint" id="modeHint" style="margin-top:8px"></div>
+        <div class="field"><label>I want to</label>
+          <div class="seg-ctl" id="sideCtl"><button data-v="t1" class="on" id="sideT1">Sell the pump</button><button data-v="t0" id="sideT0">Buy the dip</button><button data-v="both">Both</button></div>
+        </div>
+        <div class="field"><label>Shape</label>
+          <div class="seg-ctl" id="shapeCtl"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
+        </div>
+        <div class="hint" id="shapeHint" style="margin-top:8px"></div>
+        <div class="field"><label>Range <b id="rangeLbl">×10</b></label>
+          <div class="seg-ctl" id="rangeCtl"><button data-v="2">×2</button><button data-v="10" class="on">×10</button><button data-v="100">×100</button><button data-v="1000">×1000</button></div>
+        </div>
+        <div class="field"><label>Steps per side <b id="binsLbl">20</b></label><input type="range" id="bins" min="1" max="25" value="20" aria-label="Steps per side" /></div>
+        <div class="field" id="amt1Field"><label><span id="amt1Lbl">Token</span><a id="max1">Balance: –</a></label>
+          <div class="amt"><input id="amt1" inputmode="decimal" placeholder="0.0" aria-label="Coin amount" /><span class="sym" id="sym1">–</span></div></div>
+        <div class="field" id="amt0Field"><label><span id="amt0Lbl">HYPE</span><a id="max0">Balance: –</a></label>
+          <div class="amt"><input id="amt0" inputmode="decimal" placeholder="0.0" aria-label="HYPE amount" /><span class="sym" id="sym0">–</span></div></div>
+        <div class="field"><label>Follow the price</label>
+          <select id="wait" style="width:100%" aria-label="Follow the price"><option value="0" selected>Off: the ladder stays where I put it</option><option value="600">Re-center after 10 minutes outside it</option><option value="3600">Re-center after 1 hour outside it</option><option value="21600">Re-center after 6 hours outside it</option><option value="86400">Re-center after 24 hours outside it</option></select>
+        </div>
+        <button class="full" id="mintBtn" disabled>Pick a pool</button>
+        <div class="note">You only pay for what the ladder uses. 0% protocol fee.</div>
+      </div>
+    </div>
+  </section>
+</div></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

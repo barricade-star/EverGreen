@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>My Ladders</title>
+<meta name="description" content="Your Evergreen ladders: filled steps, locked-in proceeds, fees and rewards." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="ladders">
+<script src="shell.js"></script>
+<main><div class="wrap">
+  <div class="page-head">
+    <span class="eyebrow">Portfolio</span>
+    <h1>My ladders</h1>
+    <p>Each ladder is an NFT in your wallet. Locked-in proceeds, fees and rewards wait for you until you take them.</p>
+    <div class="banner hidden" id="previewBanner">⏳ <span><b>Preview.</b> Evergreen isn't live yet. Below is an example of how a ladder looks after a pump.</span></div>
+  </div>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>Your ladders</h2></div><button class="ghost small" id="refreshBtn">Refresh</button></div>
+    <div class="positions" id="posList">
+      <div class="card pos-card example">
+        <div class="top"><div><div class="name"><span class="tok"><span class="tok-icons"><span style="background:hsl(28 65% 62%)">ME</span><span style="background:#97fce4">HY</span></span>MEME / HYPE</span></div>
+          <div class="hint">Example · Sell ladder · one-way · bid-ask · 6/20 steps working</div></div>
+          <span class="tag g">14 sold</span></div>
+        <div class="ladder"><div class="now"></div>
+          <div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div>
+          <div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div><div class="bar off"></div>
+          <div class="bar t1" style="height:45px"></div><div class="bar t1" style="height:48px"></div><div class="bar t1" style="height:51px"></div><div class="bar t1" style="height:54px"></div><div class="bar t1" style="height:57px"></div><div class="bar t1" style="height:60px"></div></div>
+        <div class="kv"><span>Still on the ladder</span><span>0 HYPE + 2,140,000 MEME</span></div>
+        <div class="kv"><span>Locked-in proceeds</span><span>8.92 HYPE</span></div>
+        <div class="kv"><span>Worth about</span><span>12.77 HYPE</span></div>
+        <div class="kv"><span>Fees to collect</span><span>0 HYPE + 0 MEME</span></div>
+        <div class="actions"><button class="small" disabled>Withdraw proceeds</button><button class="small ghost" disabled>Collect fees</button><button class="small ghost" disabled>Close</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head"><div><h2>What the buttons do</h2></div></div>
+    <div class="grid even">
+      <div class="card">
+        <div class="kv"><span>Lock in filled</span><span>Pulls steps the price ran through out of the pool. The keeper usually does this within seconds.</span></div>
+        <div class="kv"><span>Withdraw proceeds</span><span>Sends locked-in HYPE (or coins, for buy ladders) to your wallet.</span></div>
+        <div class="kv"><span>Collect fees</span><span>Sends trading fees your steps earned. Launchpad pools mostly pay none.</span></div>
+      </div>
+      <div class="card">
+        <div class="kv"><span>Claim rewards</span><span>Sends rewards projects streamed to your ladder.</span></div>
+        <div class="kv"><span>Re-center</span><span>Two-way ladders only: moves the ladder back around today's price.</span></div>
+        <div class="kv"><span>Close</span><span>Takes everything out and returns it to your wallet.</span></div>
+      </div>
+    </div>
+  </section>
+</div></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
