@@ -6,6 +6,7 @@
     ["results", "results.html", "Results"],
     ["rewards", "rewards.html", "Rewards"],
     ["stake", "stake.html", "Stake"],
+    ["docs", "docs.html", "Docs"],
   ];
   const page = document.body.dataset.page;
   const CFG = window.EVERGREEN_CONFIG || {};
@@ -33,6 +34,10 @@
   </div>
   <nav class="subnav" aria-label="Main">${links()}</nav>
 </header>`);
+
+  // Phones: scroll the tab row so the current page's tab is visible.
+  const sub = document.querySelector(".subnav"), on = sub && sub.querySelector("a.on");
+  if (on) sub.scrollLeft = on.offsetLeft - 16;
 
   document.addEventListener("DOMContentLoaded", () => {
     document.body.insertAdjacentHTML("beforeend", `

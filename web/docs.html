@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evergreen Docs</title>
+<meta name="description" content="How Evergreen works: ladders, one-way mode, shapes, locking in, rewards, EVG staking, contracts and risks." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="docs">
+<script src="shell.js"></script>
+<main><div class="wrap docs">
+
+  <details class="toc" id="toc" open>
+    <summary>On this page</summary>
+    <div class="inner">
+      <div class="grp">Start here</div>
+      <a href="#overview">What is Evergreen?</a>
+      <a href="#quickstart">Quick start</a>
+      <div class="grp">How it works</div>
+      <a href="#ladders">Ladders</a>
+      <a href="#modes">One-way vs two-way</a>
+      <a href="#shapes">Shapes</a>
+      <a href="#range">Range and steps</a>
+      <a href="#lockin">Locking in filled steps</a>
+      <a href="#recenter">Following the price</a>
+      <a href="#manage">Managing a ladder</a>
+      <div class="grp">Rewards and EVG</div>
+      <a href="#rewards">Pool rewards</a>
+      <a href="#staking">Staking and the boost</a>
+      <a href="#fees">Fees</a>
+      <div class="grp">Reference</div>
+      <a href="#contracts">Contracts</a>
+      <a href="#launchpads">For launchpads and projects</a>
+      <a href="#risks">Risks</a>
+      <a href="#glossary">Glossary</a>
+    </div>
+  </details>
+
+  <article class="doc">
+    <span class="eyebrow">Docs</span>
+    <h1>Evergreen documentation</h1>
+    <p class="lede">Everything about how Evergreen works, in plain words first and exact numbers second.</p>
+    <div class="callout warn"><b>Not live yet.</b> Evergreen is unaudited and launches on Elysium mainnet after a security audit. Numbers on this page match the contracts in the <a href="https://github.com/barricade-star/EverGreen" target="_blank" rel="noopener">GitHub repo</a>.</div>
+
+    <section id="overview">
+      <h2>What is Evergreen?</h2>
+      <p>Evergreen is <strong>liquidity management for memecoins</strong> on Elysium. You place your coins as liquidity in the coin's own Uniswap v4 pool, spread over a ladder of price steps above today's price. As buyers push the price up, they buy your coins step by step and pay you in HYPE.</p>
+      <p>Normal liquidity gives that back: when the price falls, the same steps buy the coin back. Evergreen's <strong>one-way mode</strong> pulls each step out of the pool as soon as the price has fully run through it, so the HYPE stays HYPE. That's the whole idea: <strong>sell the pump, keep the profit.</strong></p>
+      <ul>
+        <li>Works on <strong>any</strong> Uniswap v4 pool on Elysium, including launchpad pools paired with native HYPE. No new pool, no migration.</li>
+        <li>Each ladder is an <strong>NFT in your wallet</strong>. Only its owner can withdraw.</li>
+        <li><strong>0% protocol fee.</strong> Evergreen earns nothing from your trades.</li>
+      </ul>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick start</h2>
+      <ol>
+        <li>Open <a href="build.html">Build</a> and connect a wallet on Elysium (chain 99901).</li>
+        <li>Paste your coin's address and pick its pool.</li>
+        <li>Keep <strong>One-way</strong>, choose <strong>Sell the pump</strong>, shape <strong>Bid-ask</strong> and range <strong>×10</strong>. That's the setup that won in our <a href="results.html">backtest</a>.</li>
+        <li>Enter how many coins to put on the ladder. Drag the <strong>what-if</strong> slider to see what a pump would lock in.</li>
+        <li>Press <strong>Create sell ladder</strong> and approve in your wallet.</li>
+        <li>Watch it on <a href="ladders.html">My ladders</a>. Withdraw the HYPE whenever you like.</li>
+      </ol>
+    </section>
+
+    <section id="ladders">
+      <h2>Ladders</h2>
+      <p>A ladder is up to <strong>25 steps on each side</strong> of today's price. Every step is a small concentrated-liquidity range in the pool.</p>
+      <figure class="doc-fig">
+        <svg viewBox="0 0 640 170" role="img" aria-label="A ladder: HYPE steps below today's price, coin steps above it">
+          <line x1="20" y1="140" x2="620" y2="140" stroke="var(--line-2)"/>
+          <g fill="var(--buy)">
+            <rect x="40" y="70" width="26" height="70" rx="3"/><rect x="72" y="80" width="26" height="60" rx="3"/><rect x="104" y="90" width="26" height="50" rx="3"/><rect x="136" y="100" width="26" height="40" rx="3"/><rect x="168" y="110" width="26" height="30" rx="3"/><rect x="200" y="120" width="26" height="20" rx="3"/><rect x="232" y="128" width="26" height="12" rx="3"/>
+          </g>
+          <line x1="320" y1="20" x2="320" y2="140" stroke="var(--text)" stroke-width="2"/>
+          <rect x="296" y="10" width="48" height="18" rx="5" fill="var(--text)"/><text x="320" y="23" text-anchor="middle" font-size="11" font-weight="700" font-family="Inter" fill="#04120f">now</text>
+          <g fill="var(--sell)">
+            <rect x="356" y="128" width="26" height="12" rx="3"/><rect x="388" y="120" width="26" height="20" rx="3"/><rect x="420" y="110" width="26" height="30" rx="3"/><rect x="452" y="100" width="26" height="40" rx="3"/><rect x="484" y="90" width="26" height="50" rx="3"/><rect x="516" y="80" width="26" height="60" rx="3"/><rect x="548" y="70" width="26" height="70" rx="3"/>
+          </g>
+          <g font-family="Inter" font-size="12" fill="var(--muted)"><text x="40" y="160">HYPE steps: buy the coin as it falls</text><text x="620" y="160" text-anchor="end">Coin steps: sell the coin as it rises</text></g>
+        </svg>
+        <figcaption>Price rises to the right. A sell ladder uses only the right side, a buy ladder only the left, "Both" uses the two.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Sell the pump:</strong> you deposit the coin. Steps sit above the price and turn into HYPE as the price climbs.</li>
+        <li><strong>Buy the dip:</strong> you deposit HYPE. Steps sit below the price and turn into the coin as it falls.</li>
+        <li><strong>Both:</strong> you deposit both, one ladder on each side.</li>
+      </ul>
+      <p>You only pay for what the ladder uses. Any HYPE you send beyond that is refunded in the same transaction.</p>
+    </section>
+
+    <section id="modes">
+      <h2>One-way vs two-way</h2>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>One-way (default)</th><th>Two-way (classic LP)</th></tr></thead>
+        <tbody>
+          <tr><td>When the price runs through a step</td><td>The step is pulled out and locked in</td><td>The step stays and trades back if the price returns</td></tr>
+          <tr><td>After a pump and dump</td><td>You keep the HYPE from every filled step</td><td>Roughly back where you started, plus fees</td></tr>
+          <tr><td>Best for</td><td>Memecoins and anything that spikes</td><td>Steady pairs where fees matter</td></tr>
+          <tr><td>Can follow the price</td><td>No</td><td>Yes, optional</td></tr>
+          <tr><td>Backtest: beat holding</td><td>23 of 25 coins</td><td>0 of 25 coins</td></tr>
+        </tbody>
+      </table></div>
+      <p>Two-way is how most liquidity works, including Delta-style shaped positions. On memecoins it gives the profit back on the dump, which is why one-way is the default.</p>
+    </section>
+
+    <section id="shapes">
+      <h2>Shapes</h2>
+      <p>The shape decides how your deposit is split across the steps. Counting steps outward from today's price as 1, 2, 3 … n:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Shape</th><th>Share of step d</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Spot</td><td>Equal on every step</td><td>Sells evenly all the way up.</td></tr>
+          <tr><td>Curve</td><td>Biggest near today's price (n + 1 − d)</td><td>Sells most early. Little left if it runs far.</td></tr>
+          <tr><td>Bid-ask</td><td>Biggest far from today's price (d)</td><td>Sells more the higher it goes. Best for memecoins in our tests.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="range">
+      <h2>Range and steps</h2>
+      <p><strong>Range</strong> is how far the ladder reaches: ×2, ×10, ×100 or ×1000 today's price for a sell ladder (and 1/2 down to 1/1000 for a buy ladder). <strong>Steps per side</strong> is 1 to 25. The range is split evenly in percentage terms, so with ×10 and 20 steps each step is about 12% higher than the one before.</p>
+      <p>Step widths are rounded to the pool's tick spacing. On pools with wide spacing, a short range with many steps may get fewer distinct prices than you asked for.</p>
+    </section>
+
+    <section id="lockin">
+      <h2>Locking in filled steps</h2>
+      <p>A step is <strong>filled</strong> once the price has run all the way through it: above its top for a sell step, below its bottom for a buy step. Locking in (the contract calls it <code>settle</code>) removes every filled step from the pool and keeps the proceeds in your ladder.</p>
+      <ul>
+        <li><strong>Anyone can lock in anyone's ladder.</strong> It can only execute your own step at your own price, so it can't hurt you.</li>
+        <li>Evergreen runs a <strong>keeper bot</strong> that checks every couple of seconds. You can also press <strong>Lock in</strong> on My ladders yourself.</li>
+        <li>A step the price is still inside is not filled. If the price turns back before it's through, that step trades back like normal liquidity.</li>
+      </ul>
+      <div class="callout"><b>Speed matters.</b> In the backtest, locking in right away beat holding in 23 of 25 coins; a full minute late still won 18 of 25.</div>
+    </section>
+
+    <section id="recenter">
+      <h2>Following the price</h2>
+      <p>Two-way ladders can <strong>re-center</strong> around the new price if the price leaves the ladder completely. Choose a wait of 10 minutes, 1 hour, 6 hours or 24 hours (minimum 10 minutes). Once the price has stayed outside the ladder for that long, anyone may re-center it. Re-centering never swaps; it only moves your liquidity.</p>
+      <p>You, the owner, can re-center at any time. <strong>One-way ladders can't follow the price</strong>: re-centering would put your locked-in HYPE back on the ladder, so the contract refuses that combination.</p>
+    </section>
+
+    <section id="manage">
+      <h2>Managing a ladder</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Button</th><th>What it does</th><th>Who</th></tr></thead>
+        <tbody>
+          <tr><td>Lock in</td><td>Pulls filled steps out of the pool</td><td>Anyone</td></tr>
+          <tr><td>Withdraw proceeds</td><td>Sends locked-in tokens to your wallet</td><td>Owner</td></tr>
+          <tr><td>Collect fees</td><td>Sends trading fees your steps earned</td><td>Owner</td></tr>
+          <tr><td>Claim rewards</td><td>Sends rewards streamed to your ladder</td><td>Owner</td></tr>
+          <tr><td>Re-center</td><td>Moves a two-way ladder around today's price</td><td>Owner, or anyone when due</td></tr>
+          <tr><td>Close</td><td>Takes everything out and sends it to you</td><td>Owner</td></tr>
+        </tbody>
+      </table></div>
+      <p>The site closes with a 2% price-protection limit, so a sudden price move between clicking and confirming makes the transaction fail instead of paying you less.</p>
+    </section>
+
+    <section id="rewards">
+      <h2>Pool rewards</h2>
+      <p>Liquidity near the price makes a coin easier to buy, so projects have a reason to pay for it. Anyone can fund rewards for a pool on the <a href="rewards.html">Rewards</a> page.</p>
+      <ul>
+        <li>Rewards stream evenly over <strong>7 days</strong>. Adding more restarts the 7 days with everything that's left.</li>
+        <li>Allowed reward tokens: the <strong>pool's own tokens</strong>, <strong>WHYPE</strong> or <strong>EVG</strong>. Up to 5 per pool. This stops spam tokens from filling a pool's slots.</li>
+        <li>Your share depends on how much of your ladder sits <strong>within about ±50% of today's price</strong>. Steps far away, or already locked in, don't count.</li>
+        <li>Taxed tokens work: only what actually arrives is streamed.</li>
+        <li>Your share updates when you create, re-center, close or stake (the site does this for you).</li>
+      </ul>
+    </section>
+
+    <section id="staking">
+      <h2>Staking and the boost</h2>
+      <p>Staking EVG raises your share of rewards in <strong>every</strong> pool, up to <strong>2×</strong>. Without staking you earn on half your weight; staking fills in the other half.</p>
+      <div class="formula">working = min( weight, weight / 2 + poolWeight × yourStakeShare / 2 )</div>
+      <p>In plain words: you get the full 2× once your share of all staked EVG is at least your share of the pool's liquidity near the price. Try it with the <a href="stake.html">boost calculator</a>.</p>
+      <p>Unstaking takes <strong>7 days</strong>: request it, then withdraw once the cooldown ends. EVG you've asked to unstake stops counting toward your boost right away.</p>
+    </section>
+
+    <section id="fees">
+      <h2>Fees</h2>
+      <ul>
+        <li><strong>Evergreen protocol fee: 0%.</strong></li>
+        <li><strong>Pool trading fees</strong> go to your ladder exactly as for any liquidity provider. Many launchpad pools charge 0% to liquidity providers, so there your gain comes from selling into the pump and from rewards.</li>
+        <li><strong>Gas</strong> is paid in HYPE on Elysium and is small.</li>
+      </ul>
+    </section>
+
+    <section id="contracts">
+      <h2>Contracts</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Contract</th><th>Role</th><th>Address</th></tr></thead>
+        <tbody>
+          <tr><td>EvergreenPositions</td><td>Ladders (ERC-721), lock-in, re-center</td><td id="adPositions">at launch</td></tr>
+          <tr><td>EvergreenRewards</td><td>Pool reward streams and boosts</td><td id="adRewards">at launch</td></tr>
+          <tr><td>EvergreenStaking</td><td>EVG staking, 7-day cooldown</td><td id="adStaking">at launch</td></tr>
+          <tr><td>EVG</td><td>Fixed 1,000,000,000 supply, no mint</td><td id="adEvg">at launch</td></tr>
+          <tr><td>Uniswap v4 PoolManager</td><td>The pools themselves</td><td><code>0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Network: Elysium, chain ID <code>99901</code>, RPC <code>https://rpc.elysium.kinetiq.xyz</code>. Contracts have no admin keys and can't be upgraded or paused.</p>
+    </section>
+
+    <section id="launchpads">
+      <h2>For launchpads and projects</h2>
+      <ul>
+        <li><strong>Link straight to a coin:</strong> <code>https://evergreen.trading/build?token=0x…</code> opens the builder with that coin's pools.</li>
+        <li><strong>Fund depth for a launch:</strong> stream a week of rewards in the coin, WHYPE or EVG to ladders near the price.</li>
+        <li><strong>Hooks:</strong> Evergreen works with pool hooks that allow outside liquidity. A hook that blocks adding liquidity makes ladder creation fail safely.</li>
+      </ul>
+    </section>
+
+    <section id="risks">
+      <h2>Risks</h2>
+      <div class="callout warn"><b>Read this before depositing.</b> Evergreen is unaudited software. Don't deposit more than you can afford to lose.</div>
+      <ul>
+        <li><strong>Smart-contract risk.</strong> Bugs could lose funds. An audit is planned before launch.</li>
+        <li><strong>The coin can still go to zero.</strong> Coins on steps the price never reaches stay coins.</li>
+        <li><strong>Fast spikes.</strong> If the price shoots through and back within seconds, a step may trade back before it's locked in.</li>
+        <li><strong>Unusual tokens.</strong> Tokens that charge a tax on transfer work, with the tax coming out of your own ladder. Rebasing tokens aren't supported.</li>
+        <li><strong>Hostile hooks.</strong> A pool hook that charges on withdrawal can make locking in or closing fail, leaving funds stuck in that pool.</li>
+        <li><strong>Backtests aren't promises.</strong> They replay 25 past coins; the future will differ.</li>
+      </ul>
+    </section>
+
+    <section id="glossary">
+      <h2>Glossary</h2>
+      <div class="tbl"><table><tbody>
+        <tr><td>Ladder</td><td>Your liquidity, split into price steps. One NFT each.</td></tr>
+        <tr><td>Step (bin)</td><td>One small price range of the ladder.</td></tr>
+        <tr><td>Filled</td><td>The price has fully run through a step.</td></tr>
+        <tr><td>Lock in (settle)</td><td>Pull filled steps out so they can't trade back.</td></tr>
+        <tr><td>Proceeds</td><td>What filled steps turned into, waiting for you to withdraw.</td></tr>
+        <tr><td>Re-center (reshape)</td><td>Move a two-way ladder around today's price.</td></tr>
+        <tr><td>Keeper</td><td>A bot that locks in and re-centers ladders for everyone.</td></tr>
+        <tr><td>Boost</td><td>Up to 2× more rewards from staking EVG.</td></tr>
+        <tr><td>Tick</td><td>Uniswap's price unit: each tick is a 0.01% price change.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <div class="doc-nav"><a class="btn ghost" href="results.html">← See the backtest</a><a class="btn" href="build.html">Build a ladder →</a></div>
+  </article>
+</div></main>
+<script>
+  // Contract addresses from config once deployed.
+  const C = window.EVERGREEN_CONFIG || {};
+  const code = (a) => `<code>${a}</code>`;
+  if (C.positions) for (const [id, k] of [["adPositions", "positions"], ["adRewards", "rewards"], ["adStaking", "staking"], ["adEvg", "evg"]])
+    if (C[k]) document.getElementById(id).innerHTML = C.explorer ? `<a href="${C.explorer}/address/${C[k]}" target="_blank" rel="noopener">${code(C[k])}</a>` : code(C[k]);
+  // Sidebar: collapsed on phones, highlights the section in view.
+  const toc = document.getElementById("toc");
+  if (matchMedia("(max-width: 1000px)").matches) toc.open = false;
+  toc.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => { if (matchMedia("(max-width: 1000px)").matches) toc.open = false; }));
+  const links = new Map([...toc.querySelectorAll("a")].map((a) => [a.getAttribute("href").slice(1), a]));
+  const spy = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { links.forEach((a) => a.classList.remove("on")); links.get(e.target.id)?.classList.add("on"); }
+  }, { rootMargin: "-80px 0px -70% 0px" });
+  document.querySelectorAll(".doc section").forEach((s) => spy.observe(s));
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
