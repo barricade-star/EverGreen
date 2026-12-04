@@ -1,6 +1,10 @@
-// Cloudflare Workers static site: serves the web app in ./web at evergreen.trading.
+// Cloudflare Worker: serves the web app in ./web, plus the launch-alert signup endpoint in worker/index.js.
 {
   "name": "evergreen",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./web" }
+  "main": "worker/index.js",
+  "assets": { "directory": "./web", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "evergreen-waitlist", "database_id": "f1bc14cd-b677-46fa-b211-6beb0040f1d0" }
+  ]
 }

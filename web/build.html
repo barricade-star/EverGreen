@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Build a Ladder</title>
+<title>Build a ladder · Evergreen</title>
 <meta name="description" content="Build a take-profit or buy-the-dip ladder on any Uniswap v4 pool on Elysium." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Evergreen" />
+<meta property="og:title" content="Build a ladder · Evergreen" />
+<meta property="og:description" content="Build a take-profit or buy-the-dip ladder on any Uniswap v4 pool on Elysium." />
+<meta property="og:url" content="https://evergreen.barricade.workers.dev/build.html" />
+<meta property="og:image" content="https://evergreen.barricade.workers.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://evergreen.barricade.workers.dev/og.png" />
+<meta name="theme-color" content="#050807" />
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
@@ -62,30 +73,39 @@
 
       <div class="card sticky" style="position:sticky;top:84px">
         <h3>2 · Shape it</h3>
-        <div class="field" style="margin-top:0"><label>Mode</label>
+        <div class="field" style="margin-top:0"><label><span>Start from a preset <span class="q" tabindex="0" role="note" aria-label="Presets fill in every setting below. You can change anything afterwards." data-tip="Presets fill in every setting below. You can change anything afterwards.">?</span></span></label>
+          <div class="presets" id="presets">
+            <button data-p="safe"><b>Conservative</b><span>Curve · ×2</span></button>
+            <button data-p="balanced"><b>Balanced</b><span>Bid-ask · ×10</span></button>
+            <button data-p="moon"><b>Moonshot</b><span>Bid-ask · ×100</span></button>
+          </div>
+          <div class="hint" id="presetHint" style="margin-top:8px"></div>
+        </div>
+        <div class="field"><label><span>Mode <span class="q" tabindex="0" role="note" aria-label="One-way: each step is pulled out as soon as the price passes it, so it can't trade back. Two-way: classic liquidity that sells going up and buys back coming down." data-tip="One-way: each step is pulled out as soon as the price passes it, so it can't trade back. Two-way: classic liquidity that sells going up and buys back coming down.">?</span></span></label>
           <div class="seg-ctl" id="modeCtl"><button data-v="1" class="on">One-way: keep profits</button><button data-v="0">Two-way: classic LP</button></div>
         </div>
         <div class="hint" id="modeHint" style="margin-top:8px"></div>
-        <div class="field"><label>I want to</label>
+        <div class="field"><label><span>I want to <span class="q" tabindex="0" role="note" aria-label="Sell the pump puts your coin in steps above today's price. Buy the dip puts HYPE in steps below it. Both does each side." data-tip="Sell the pump puts your coin in steps above today's price. Buy the dip puts HYPE in steps below it. Both does each side.">?</span></span></label>
           <div class="seg-ctl" id="sideCtl"><button data-v="t1" class="on" id="sideT1">Sell the pump</button><button data-v="t0" id="sideT0">Buy the dip</button><button data-v="both">Both</button></div>
         </div>
-        <div class="field"><label>Shape</label>
+        <div class="field"><label><span>Shape <span class="q" tabindex="0" role="note" aria-label="How your deposit is split across the steps. Spot: equal. Curve: most near today's price, so it sells early. Bid-ask: most far away, so it sells more the higher it goes." data-tip="How your deposit is split across the steps. Spot: equal. Curve: most near today's price, so it sells early. Bid-ask: most far away, so it sells more the higher it goes.">?</span></span></label>
           <div class="seg-ctl" id="shapeCtl"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
         </div>
         <div class="hint" id="shapeHint" style="margin-top:8px"></div>
-        <div class="field"><label>Range <b id="rangeLbl">×10</b></label>
+        <div class="field"><label><span>Range <span class="q" tabindex="0" role="note" aria-label="How far the ladder reaches from today's price. ×10 means the last step sells at 10 times today's price." data-tip="How far the ladder reaches from today's price. ×10 means the last step sells at 10 times today's price.">?</span></span><b id="rangeLbl">×10</b></label>
           <div class="seg-ctl" id="rangeCtl"><button data-v="2">×2</button><button data-v="10" class="on">×10</button><button data-v="100">×100</button><button data-v="1000">×1000</button></div>
         </div>
-        <div class="field"><label>Steps per side <b id="binsLbl">20</b></label><input type="range" id="bins" min="1" max="25" value="20" aria-label="Steps per side" /></div>
+        <div class="field"><label><span>Steps per side <span class="q" tabindex="0" role="note" aria-label="How many price steps the range is cut into. More steps sell more smoothly but cost a little more gas." data-tip="How many price steps the range is cut into. More steps sell more smoothly but cost a little more gas.">?</span></span><b id="binsLbl">20</b></label><input type="range" id="bins" min="1" max="25" value="20" aria-label="Steps per side" /></div>
         <div class="field" id="amt1Field"><label><span id="amt1Lbl">Token</span><a id="max1">Balance: –</a></label>
           <div class="amt"><input id="amt1" inputmode="decimal" placeholder="0.0" aria-label="Coin amount" /><span class="sym" id="sym1">–</span></div></div>
         <div class="field" id="amt0Field"><label><span id="amt0Lbl">HYPE</span><a id="max0">Balance: –</a></label>
           <div class="amt"><input id="amt0" inputmode="decimal" placeholder="0.0" aria-label="HYPE amount" /><span class="sym" id="sym0">–</span></div></div>
-        <div class="field"><label>Follow the price</label>
+        <div class="field"><label><span>Follow the price <span class="q" tabindex="0" role="note" aria-label="Two-way ladders only. If the price stays outside your ladder this long, anyone can re-center it around the new price. It never swaps your tokens." data-tip="Two-way ladders only. If the price stays outside your ladder this long, anyone can re-center it around the new price. It never swaps your tokens.">?</span></span></label>
           <select id="wait" style="width:100%" aria-label="Follow the price"><option value="0" selected>Off: the ladder stays where I put it</option><option value="600">Re-center after 10 minutes outside it</option><option value="3600">Re-center after 1 hour outside it</option><option value="21600">Re-center after 6 hours outside it</option><option value="86400">Re-center after 24 hours outside it</option></select>
         </div>
         <button class="full" id="mintBtn" disabled>Pick a pool</button>
         <div class="note">You only pay for what the ladder uses. 0% protocol fee.</div>
+        <button class="ghost small share-btn" id="shareBtn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy a link to this setup</button>
       </div>
     </div>
   </section>

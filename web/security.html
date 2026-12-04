@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Security · Evergreen</title>
+<meta name="description" content="How Evergreen protects your funds: no admin keys, no upgrades, your ladder is an NFT only you control. Audit status, roadmap and the risks in plain English." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Evergreen" />
+<meta property="og:title" content="Security · Evergreen" />
+<meta property="og:description" content="How Evergreen protects your funds: no admin keys, no upgrades, your ladder is an NFT only you control. Audit status, roadmap and the risks in plain English." />
+<meta property="og:url" content="https://evergreen.barricade.workers.dev/security.html" />
+<meta property="og:image" content="https://evergreen.barricade.workers.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://evergreen.barricade.workers.dev/og.png" />
+<meta name="theme-color" content="#050807" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="config.js"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
+</head>
+<body data-page="security">
+<script src="shell.js"></script>
+<main><div class="wrap">
+  <div class="page-head">
+    <span class="eyebrow">Security</span>
+    <h1>Security, <span class="serif" style="color:var(--mint)">in the open.</span></h1>
+    <p>What protects your funds, what we've checked, what's still to come, and the risks in plain English. Read this before you deposit anything.</p>
+  </div>
+
+  <div class="stat-strip sec-status" style="margin-top:34px">
+    <div><div class="k">Audit</div><div class="v" style="color:var(--amber)">Pending</div><div class="s">required before mainnet</div></div>
+    <div><div class="k">Admin keys</div><div class="v g">None</div><div class="s">no owner, no pause switch</div></div>
+    <div><div class="k">Upgradeable</div><div class="v g">No</div><div class="s">the code can't be swapped out</div></div>
+    <div><div class="k">Tests</div><div class="v">60</div><div class="s">unit, fuzz and live-chain rehearsals</div></div>
+  </div>
+
+  <section class="sect" style="padding-top:96px">
+    <div class="sect-head"><span class="kicker"><span class="ix">01</span>Your funds</span><h2>Only you can <span class="serif">move them.</span></h2></div>
+    <div class="principles">
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h4>Your ladder is an NFT</h4><p>Each ladder sits in the coin's Uniswap v4 pool under an NFT in your wallet. Only the NFT's owner can withdraw, collect or close it.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><h4>No admin keys</h4><p>The ladder, rewards and staking contracts have no owner and no pause switch. Nobody, including the Evergreen team, can freeze, move or redirect your funds.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/></svg><h4>No upgrades</h4><p>The contracts aren't behind a proxy. The code you can read is the code that runs, and it can't be replaced after launch.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="m14 6 6 6-6 6"/></svg><h4>Helpers can only help</h4><p>Anyone, including our keeper bot, may lock in your filled steps. That only ever executes your own order at your own price. Nobody else can withdraw.</p></div>
+    </div>
+  </section>
+
+  <section class="sect" style="padding-top:110px">
+    <div class="sect-head"><span class="kicker"><span class="ix">02</span>What we've checked</span><h2>The rules the code <span class="serif">must</span> keep.</h2><p>These invariants are written into the test suite and the brief for auditors. Every one has tests, including fuzzing with random inputs.</p></div>
+    <div class="checks">
+      <div><b>01</b><p>A ladder can never withdraw more than its own balance and what its steps hold.</p></div>
+      <div><b>02</b><p>Nothing done to one ladder can reduce what another ladder can withdraw.</p></div>
+      <div><b>03</b><p>Creating a ladder never charges more than you approved. Unused HYPE is refunded.</p></div>
+      <div><b>04</b><p>Locking in only removes steps the price has fully passed, so it can't cost the owner anything.</p></div>
+      <div><b>05</b><p>Third parties can only lock in, re-center (two-way, when due) and refresh rewards. Nothing else.</p></div>
+      <div><b>06</b><p>Rewards paid out never exceed rewards received. A closed ladder's last owner can still claim.</p></div>
+    </div>
+
+    <h3 class="sub-h">Found and fixed in our own review</h3>
+    <div class="card" style="padding:6px 22px">
+      <table class="cmp-table">
+        <thead><tr><th>Issue</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>With a coin that taxes transfers, one user closing a ladder could use up another user's tokens.</td><td>Each ladder now pays its own coin's tax. A regression test fails on the old code.</td></tr>
+          <tr><td>One-way ladders with auto re-center let a keeper put sold proceeds back to work as new orders.</td><td>One-way ladders can't auto re-center.</td></tr>
+          <tr><td>Anyone could fill a pool's reward slots with junk tokens.</td><td>Rewards only in the pool's own tokens, WHYPE or EVG.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sect" id="roadmap" style="padding-top:110px">
+    <div class="sect-head"><span class="kicker"><span class="ix">03</span>Roadmap</span><h2>The road to <span class="serif">mainnet.</span></h2><p>Evergreen launches on Elysium mainnet only after an independent audit. Here's where things stand.</p></div>
+    <ol class="roadmap">
+      <li class="done"><span class="st">Done</span><h4>Contracts and internal review</h4><p>Ladders, rewards and staking built, reviewed and tested against live Elysium state.</p></li>
+      <li class="done"><span class="st">Done</span><h4>Backtest</h4><p>25 real Elysium memecoins replayed swap by swap. The ladder beat holding in 23.</p></li>
+      <li class="now"><span class="st">Next</span><h4>Public testnet</h4><p>Try real ladders on Elysium testnet with free test HYPE.</p></li>
+      <li><span class="st">Planned</span><h4>Independent audit</h4><p>An outside security firm reviews the contracts. The report will be published here.</p></li>
+      <li><span class="st">Planned</span><h4>Mainnet launch</h4><p>Ladders, rewards and EVG staking go live on Elysium.</p></li>
+    </ol>
+  </section>
+
+  <section class="sect" id="risks" style="padding-top:110px">
+    <div class="sect-head"><span class="kicker"><span class="ix">04</span>Risks</span><h2>The risks, <span class="serif">plainly.</span></h2><p>No ladder removes risk. Don't deposit more than you can afford to lose.</p></div>
+    <div class="risks">
+      <div><h4>Smart-contract risk</h4><p>Until the audit is done, bugs could lose funds. Even audited code can have bugs.</p></div>
+      <div><h4>The coin can still go to zero</h4><p>Steps the price never reaches stay as the coin. A ladder sells into pumps; it can't save a coin that never pumps.</p></div>
+      <div><h4>Sometimes holding wins</h4><p>If a coin pumps and keeps going, holding all of it beats selling on the way. In 2 of our 25 backtest coins the ladder finished about even with holding.</p></div>
+      <div><h4>Fast spikes</h4><p>If the price shoots through a step and back within seconds, the step can trade back before it's locked in.</p></div>
+      <div><h4>Unusual tokens and hooks</h4><p>Transfer-tax coins work, with the tax paid by your own ladder. Rebasing tokens aren't supported. A pool hook that charges on withdrawal can leave funds stuck in that pool.</p></div>
+      <div><h4>Backtests aren't promises</h4><p>They replay past coins. About 98% of Elysium launches never reach 200 trades on day one, and a ladder can't help a coin nobody trades.</p></div>
+    </div>
+  </section>
+
+  <section class="sect" style="padding-top:110px">
+    <div class="report">
+      <div><span class="kicker">Report a bug</span><h3>Found something? <span class="serif">Tell us privately.</span></h3><p>Please don't post security issues publicly. Report them privately on GitHub so they can be fixed before anyone is at risk.</p></div>
+      <div class="cta-row" style="justify-content:flex-start"><a class="btn" href="https://github.com/barricade-star/EverGreen/security" target="_blank" rel="noopener">Report on GitHub <span class="arr" aria-hidden="true">→</span></a><a class="btn ghost" href="docs.html#contracts">Contracts in the docs</a></div>
+    </div>
+  </section>
+</div></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

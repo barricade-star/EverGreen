@@ -587,6 +587,43 @@ const seg = (ctl, key, cast = Number) => $(ctl).querySelectorAll("button").forEa
 }));
 seg("modeCtl", "oneWay"); seg("sideCtl", "side", String); seg("shapeCtl", "shape"); seg("rangeCtl", "mult");
 $("bins").oninput = (e) => { B.bins = Number(e.target.value); renderBuilder(); };
+
+// Presets and shareable setups. syncControls() makes every control show what B holds.
+const PRESETS = {
+  safe: { oneWay: 1, side: "t1", shape: 1, mult: 2, bins: 10, hint: "Takes profit early: most of it sells before the price doubles." },
+  balanced: { oneWay: 1, side: "t1", shape: 2, mult: 10, bins: 20, hint: "The setup from our backtest: sells more the higher it goes, up to 10×." },
+  moon: { oneWay: 1, side: "t1", shape: 2, mult: 100, bins: 25, hint: "Holds most of the bag for a big run, selling all the way up to 100×." },
+};
+const SETUP_KEYS = ["oneWay", "side", "shape", "mult", "bins"];
+function syncControls() {
+  for (const [ctl, key] of [["modeCtl", "oneWay"], ["sideCtl", "side"], ["shapeCtl", "shape"], ["rangeCtl", "mult"]])
+    $(ctl).querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === String(B[key])));
+  $("bins").value = B.bins;
+  const match = Object.entries(PRESETS).find(([, p]) => SETUP_KEYS.every((k) => p[k] === B[k]));
+  $("presets").querySelectorAll("button").forEach((b) => b.classList.toggle("on", !!match && b.dataset.p === match[0]));
+  $("presetHint").textContent = match ? match[1].hint : "Custom setup.";
+}
+$("presets").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  const p = PRESETS[b.dataset.p]; SETUP_KEYS.forEach((k) => (B[k] = p[k])); syncControls(); renderBuilder();
+}));
+// Keep the preset highlight honest when someone changes a setting by hand.
+["modeCtl", "sideCtl", "shapeCtl", "rangeCtl", "bins"].forEach((id) => $(id).addEventListener(id === "bins" ? "input" : "click", () => syncControls()));
+// ?mode=1&side=t1&shape=2&range=10&steps=20 restores a shared setup.
+(() => {
+  const q = new URLSearchParams(location.search), num = (k, ok) => { const v = Number(q.get(k)); return q.has(k) && ok(v) ? v : undefined; };
+  const set = { oneWay: num("mode", (v) => v === 0 || v === 1), shape: num("shape", (v) => [0, 1, 2].includes(v)),
+    mult: num("range", (v) => [2, 10, 100, 1000].includes(v)), bins: num("steps", (v) => Number.isInteger(v) && v >= 1 && v <= 25),
+    side: ["t0", "t1", "both"].includes(q.get("side")) ? q.get("side") : undefined };
+  for (const [k, v] of Object.entries(set)) if (v !== undefined) B[k] = v;
+  if (el("presets")) syncControls();
+})();
+$("shareBtn").onclick = async () => {
+  const u = new URL(location.href.split("?")[0]);
+  u.search = new URLSearchParams({ mode: B.oneWay, side: B.side, shape: B.shape, range: B.mult, steps: B.bins }).toString();
+  if (pool && !pool.demo) u.searchParams.set("token", pool.t1.native ? pool.t0.address : pool.t1.address);
+  try { await navigator.clipboard.writeText(u.toString()); toast("Link copied. Anyone who opens it gets this exact setup.", "ok"); }
+  catch { prompt("Copy this link:", u.toString()); }
+};
 $("whatIf").oninput = (e) => { B.whatIf = Number(e.target.value); renderBuilder(); };
 $("amt0").oninput = $("amt1").oninput = () => { updateMintBtn(); renderBuilder(); };
 $("max0").onclick = () => { if (pool?.bal0 !== undefined) { const keep = pool.t0.native ? 10n ** 16n : 0n; $("amt0").value = formatUnits(pool.bal0 > keep ? pool.bal0 - keep : 0n, pool.t0.decimals); renderBuilder(); } };

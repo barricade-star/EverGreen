@@ -76,6 +76,26 @@ python -m http.server 5173 --directory web       # open http://localhost:5173/?l
 move the test pool's price so you can watch a ladder fill. Run the keeper with `--rpc
 http://127.0.0.1:8546 --unlocked <another Anvil account>` to see steps settle on their own.
 
+## Website
+
+The site in `web/` is served by a Cloudflare Worker (`wrangler.jsonc`, `worker/index.js`) at
+https://evergreen.barricade.workers.dev. Deploy with `npx wrangler deploy` from this folder.
+`web/.assetsignore` keeps `config.local.js` off the public site.
+
+**Launch-alert signups** from the home page and footer go to the D1 database `evergreen-waitlist`
+(schema in `worker/schema.sql`). Export them with:
+
+```
+npx wrangler d1 execute evergreen-waitlist --remote --command "SELECT email, source, created_at FROM waitlist ORDER BY created_at"
+```
+
+To test signups locally, run `npx wrangler d1 execute evergreen-waitlist --local --file worker/schema.sql`
+once, then `npx wrangler dev`.
+
+**Social preview image:** `web/og.png` is a 1200×630 screenshot of `og/card.html`. Edit the card,
+screenshot it at that size, and save over `web/og.png`. The page meta tags point at the workers.dev
+address; change `og:url` and `og:image` in each page if the site moves to its own domain.
+
 ## Elysium
 
 Verified on-chain; the PoolManager matches [Uniswap's v4 deployment list](https://developers.uniswap.org/docs/protocols/v4/deployments).

@@ -44,11 +44,11 @@
     document.body.insertAdjacentHTML("beforeend", `
 <footer class="bottom"><div class="wrap">
   <div class="foot-top">
-    <div class="foot-brand">${brand}<p>One-way liquidity ladders for memecoins on Elysium. Sell the pump, keep the profit.</p></div>
+    <div class="foot-brand">${brand}<p>One-way liquidity ladders for memecoins on Elysium. Sell the pump, keep the profit.</p><h5 class="wl-h">Launch alerts</h5><form class="wl small" data-waitlist="footer" novalidate><div class="wl-row"><input type="email" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" /><input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" /><button type="submit">Notify me</button></div><p class="wl-msg" aria-live="polite"></p></form></div>
     <div class="foot-cols">
       <div><h5>Product</h5><a href="build.html">Build a ladder</a><a href="ladders.html">My ladders</a><a href="results.html">Backtest</a></div>
       <div><h5>Earn</h5><a href="rewards.html">Rewards</a><a href="stake.html">Stake EVG</a></div>
-      <div><h5>Resources</h5><a href="docs.html">Docs</a><a href="https://github.com/barricade-star/EverGreen" target="_blank" rel="noopener">GitHub</a></div>
+      <div><h5>Resources</h5><a href="docs.html">Docs</a><a href="security.html">Security</a><a href="https://github.com/barricade-star/EverGreen" target="_blank" rel="noopener">GitHub</a></div>
     </div>
   </div>
   <div class="foot-status">
@@ -62,6 +62,23 @@
   <div class="foot-word" aria-hidden="true">Evergreen</div>
 </div></footer>
 <div class="toasts" id="toasts"></div>`);
+
+    // Launch-alert forms: post to the site worker's /api/waitlist and show the result inline.
+    document.addEventListener("submit", async (e) => {
+      const f = e.target.closest("form[data-waitlist]");
+      if (!f) return;
+      e.preventDefault();
+      const msg = f.querySelector(".wl-msg"), btn = f.querySelector("button"), email = f.email.value.trim();
+      const say = (t, kind) => { msg.textContent = t; msg.className = "wl-msg " + kind; };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say("Enter a valid email address.", "err");
+      btn.disabled = true; say("Adding you…", "");
+      try {
+        const r = await fetch("/api/waitlist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, company: f.company.value, source: f.dataset.waitlist }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || "Something went wrong. Try again in a moment.");
+        f.classList.add("done"); say("You're on the list. We'll email you once, when Evergreen launches.", "ok");
+      } catch (err) { btn.disabled = false; say(err.message.startsWith("Something") || err.message.includes("email") ? err.message : "Couldn't reach the server. Try again in a moment.", "err"); }
+    });
 
     // Blocks below the fold ease in as they scroll into view (skipped for reduced motion).
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;

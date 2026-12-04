@@ -3,8 +3,18 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Evergreen</title>
+<title>Evergreen · Sell the pump, keep the profit</title>
 <meta name="description" content="Liquidity management for memecoins on Elysium. Set a ladder; every step the pump runs through sells into HYPE and stays sold." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Evergreen" />
+<meta property="og:title" content="Evergreen · Sell the pump, keep the profit" />
+<meta property="og:description" content="Liquidity management for memecoins on Elysium. Set a ladder; every step the pump runs through sells into HYPE and stays sold." />
+<meta property="og:url" content="https://evergreen.barricade.workers.dev/" />
+<meta property="og:image" content="https://evergreen.barricade.workers.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://evergreen.barricade.workers.dev/og.png" />
 <meta name="theme-color" content="#050807" />
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
@@ -18,7 +28,7 @@
 
   <!-- Hero -->
   <section class="hero"><div class="wrap">
-    <a class="announce" href="docs.html"><span class="tag">Preview</span>Launching on Elysium mainnet after audit <span aria-hidden="true">→</span></a>
+    <a class="announce" href="#alerts"><span class="tag">Preview</span>Launching on Elysium mainnet after audit <span aria-hidden="true">→</span></a>
     <h1>Sell the pump.<br /><span class="serif">Keep the profit.</span></h1>
     <p class="lead">Evergreen turns your memecoin into a sell ladder inside its own Uniswap pool. Every step the price climbs through is sold into HYPE and locked, so the dump can't take it back.</p>
     <div class="cta-row">
@@ -168,30 +178,49 @@
       <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><h4>Open source</h4><p>Contracts, keeper, backtest and data are public. Check the work yourself.</p></div>
       <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h4>Audit first</h4><p>Mainnet launches only after an independent security audit. Until then, this is a preview.</p><span class="tag a">Audit pending</span></div>
     </div>
+    <a class="sect-link" href="security.html">How Evergreen protects your funds <span aria-hidden="true">→</span></a>
     <div class="stack-row" data-reveal><span>Built on</span><b>Uniswap v4</b><span>·</span><b>Elysium</b><span>·</span><b>HYPE</b></div>
+  </div></section>
+
+  <!-- Roadmap -->
+  <section class="sect" id="roadmap"><div class="wrap">
+    <div class="sect-head" data-reveal>
+      <span class="kicker"><span class="ix">06</span>Roadmap</span>
+      <h2>Audit first. <span class="serif">Then mainnet.</span></h2>
+      <p>Evergreen goes live on Elysium only after an independent security audit. Here's where things stand.</p>
+    </div>
+    <ol class="roadmap" data-reveal>
+      <li class="done"><span class="st">Done</span><h4>Contracts and internal review</h4><p>Ladders, rewards and staking built, reviewed and tested against live Elysium state.</p></li>
+      <li class="done"><span class="st">Done</span><h4>Backtest</h4><p>25 real Elysium memecoins replayed swap by swap.</p></li>
+      <li class="now"><span class="st">Next</span><h4>Public testnet</h4><p>Try real ladders with free test HYPE.</p></li>
+      <li><span class="st">Planned</span><h4>Independent audit</h4><p>Outside review, report published.</p></li>
+      <li><span class="st">Planned</span><h4>Mainnet launch</h4><p>Ladders, rewards and EVG staking go live.</p></li>
+    </ol>
   </div></section>
 
   <!-- FAQ -->
   <section class="sect" id="faq"><div class="wrap">
     <div class="faq" data-reveal>
-      <div class="sect-head"><span class="kicker"><span class="ix">06</span>FAQ</span><h2>Questions, <span class="serif">answered.</span></h2><p>The short version. The <a href="docs.html">docs</a> cover ladders, locking and rewards in depth.</p></div>
+      <div class="sect-head"><span class="kicker"><span class="ix">07</span>FAQ</span><h2>Questions, <span class="serif">answered.</span></h2><p>The short version. The <a href="docs.html">docs</a> cover ladders, locking and rewards in depth.</p></div>
       <div>
         <details><summary>Is this liquidity pool management?</summary><p>Yes. Your coins sit as real liquidity in the coin's Uniswap v4 pool, shaped the way you choose. The difference is one-way mode: once the price passes a step, Evergreen pulls it out so it can't trade back. That's how it keeps the profit instead of handing it back on the dump.</p></details>
         <details><summary>Why one-way?</summary><p>Normal liquidity sells on the way up and buys back on the way down, so after a pump and dump it ends where it started. In our backtest that's the difference between beating holding in 0 of 25 coins and 23 of 25.</p></details>
         <details><summary>Who locks in filled steps?</summary><p>Anyone. Evergreen runs a keeper bot that checks every couple of seconds, and you can press the button yourself. It can't hurt you: it only executes your own step at your own price.</p></details>
         <details><summary>Who holds my funds?</summary><p>Your ladder sits in the Uniswap pool under your NFT. Only the NFT's owner can withdraw or close it. Evergreen takes no fee.</p></details>
-        <details><summary>Is it audited?</summary><p>Not yet. Evergreen launches on Elysium mainnet after a security audit. Until then, this site is a preview.</p></details>
+        <details><summary>Is it audited?</summary><p>Not yet. Evergreen launches on Elysium mainnet after a security audit. Until then, this site is a preview. See the <a href="security.html#roadmap">roadmap</a>.</p></details>
+        <details><summary>What are the risks?</summary><p>Smart-contract bugs, coins that go to zero, fast spikes that trade back before a step is locked in, and unusual tokens or pool hooks. Sometimes holding wins: in 2 of the 25 backtest coins the ladder finished about even. The <a href="security.html#risks">security page</a> explains each one.</p></details>
       </div>
     </div>
   </div></section>
 
   <!-- Finale -->
   <section><div class="wrap">
-    <div class="finale" data-reveal>
+    <div class="finale" id="alerts" data-reveal>
       <div class="finale-art" aria-hidden="true" id="finaleArt"></div>
       <h2>The next pump is coming. <span class="serif">Be ready.</span></h2>
-      <p>Shape a ladder in under a minute and see exactly what a pump would lock in for you.</p>
-      <div class="cta-row"><a class="btn lg" href="build.html">Open the builder <span class="arr" aria-hidden="true">→</span></a><a class="btn lg ghost" href="docs.html">Read the docs</a></div>
+      <p>Get one email when Evergreen goes live on Elysium. No spam, no newsletter.</p>
+      <form class="wl lg" data-waitlist="finale" novalidate><div class="wl-row"><input type="email" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" /><input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" /><button type="submit">Get launch alerts</button></div><p class="wl-msg" aria-live="polite"></p></form>
+      <a class="finale-alt" href="build.html">Or try the ladder builder now <span aria-hidden="true">→</span></a>
     </div>
   </div></section>
 
