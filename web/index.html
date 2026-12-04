@@ -5,115 +5,197 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Evergreen</title>
 <meta name="description" content="Liquidity management for memecoins on Elysium. Set a ladder; every step the pump runs through sells into HYPE and stays sold." />
+<meta name="theme-color" content="#050807" />
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
 <script src="config.js"></script>
 <script>if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="config.local.js"><\/script>');</script>
 </head>
 <body data-page="home">
 <script src="shell.js"></script>
-<main><div class="wrap">
+<main>
 
-  <div class="hero">
-    <div>
-      <span class="eyebrow">🌲 Liquidity management for memecoins · Elysium</span>
-      <h1>Sell the pump.<br /><em>Keep the profit.</em></h1>
-      <p class="lead">Put your memecoin to work as liquidity in its own Uniswap pool. As the price climbs, each step sells into HYPE and is locked in, so the dump can't buy it back.</p>
-      <div class="cta-row">
-        <a class="btn lg" href="build.html">Build a ladder</a>
-        <a class="btn lg ghost" href="results.html">See 25 real coins</a>
-      </div>
+  <!-- Hero -->
+  <section class="hero"><div class="wrap">
+    <a class="announce" href="docs.html"><span class="tag">Preview</span>Launching on Elysium mainnet after audit <span aria-hidden="true">→</span></a>
+    <h1>Sell the pump.<br /><span class="serif">Keep the profit.</span></h1>
+    <p class="lead">Evergreen turns your memecoin into a sell ladder inside its own Uniswap pool. Every step the price climbs through is sold into HYPE and locked, so the dump can't take it back.</p>
+    <div class="cta-row">
+      <a class="btn lg" href="build.html">Build a ladder <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn lg ghost" href="results.html">See the backtest</a>
     </div>
 
-    <div class="card glow sim-card">
-      <div class="sim-top">
-        <span class="t"><span class="live">Live demo</span> A memecoin pumps, then dumps</span>
-        <div class="sim-ctl">
-          <div class="seg-ctl" id="simShape" role="group" aria-label="Ladder shape"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
-          <button class="ghost small" id="simNew">New coin</button>
+    <div class="instrument">
+      <div class="inst-in">
+        <div class="inst-bar">
+          <div class="inst-title"><span class="inst-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="live">Simulation</span><span><b>A memecoin pumps, then dumps</b></span></div>
+          <div class="inst-ctl">
+            <div class="seg-ctl" id="simShape" role="group" aria-label="Ladder shape"><button data-v="0">Spot</button><button data-v="1">Curve</button><button data-v="2" class="on">Bid-ask</button></div>
+            <button class="ghost small" id="simNew">New coin</button>
+          </div>
+        </div>
+        <div class="inst-body">
+          <canvas class="sim-canvas" id="sim" aria-label="Animated chart: a memecoin's price pumps through a sell ladder's steps, which lock in HYPE, then dumps"></canvas>
+          <div class="inst-side">
+            <div><div class="k">Price</div><div class="v" id="simPrice">–</div></div>
+            <div class="sep"></div>
+            <div><div class="k"><i class="sw" style="background:var(--mint)"></i>HYPE locked</div><div class="v g" id="simLocked">–</div></div>
+            <div><div class="k"><i class="sw" style="background:var(--c-ladder)"></i>With Evergreen</div><div class="v" id="simLadder">–</div></div>
+            <div><div class="k"><i class="sw" style="background:var(--c-hold)"></i>Just holding</div><div class="v" id="simHold">–</div></div>
+            <div class="inst-verdict" id="simVerdict"><b>Watching…</b>Each step the price crosses sells into HYPE and stays sold.</div>
+          </div>
         </div>
       </div>
-      <canvas class="sim-canvas" id="sim" aria-label="Animated chart: a memecoin's price pumps through a sell ladder's steps, which lock in HYPE, then dumps"></canvas>
-      <div class="sim-read">
-        <div><div class="k"><i class="sw" style="background:var(--c-hold)"></i>Just holding</div><div class="v" id="simHold">–</div></div>
-        <div><div class="k"><i class="sw" style="background:var(--c-ladder)"></i>With Evergreen</div><div class="v" id="simLadder">–</div></div>
-        <div><div class="k">Difference · price <span class="mono" id="simPrice"></span></div><div class="v" id="simDiff">–</div></div>
+    </div>
+
+    <div class="proof">
+      <div><div class="v g"><span data-count="23">23</span><span class="u">/25</span></div><div class="k">real Elysium memecoins beat holding</div></div>
+      <div><div class="v" data-count="148" data-pre="+" data-suf="%">+148%</div><div class="k">average edge over holding</div></div>
+      <div><div class="v">0%</div><div class="k">protocol fee, ever</div></div>
+      <div><div class="v">NFT</div><div class="k">each ladder is yours alone</div></div>
+    </div>
+  </div></section>
+
+  <!-- The problem -->
+  <section class="sect" id="why"><div class="wrap">
+    <div class="sect-head" data-reveal>
+      <span class="kicker"><span class="ix">01</span>Why one-way</span>
+      <h2>Liquidity that <span class="serif">remembers</span> what it sold.</h2>
+      <p>Classic liquidity sells on the way up and buys it all back on the way down. After a pump and dump, you end up right where you started. Evergreen locks every filled step the moment it fills.</p>
+    </div>
+    <div class="versus" data-reveal>
+      <div class="vs bad">
+        <div class="vs-head"><div><h3>Classic two-way liquidity</h3><p>Sells the pump, then buys the dump back.</p></div><div class="vs-num"><div class="k">After the dump</div><div class="v" id="vsBad">–</div></div></div>
+        <canvas id="vsCanvasBad" aria-label="Classic liquidity's value rises with the pump, then falls back with the dump"></canvas>
+        <div class="vs-foot"><span><i style="background:var(--muted)"></i>Price</span><span><i style="background:var(--c-hold)"></i>Your value</span></div>
+      </div>
+      <div class="vs good">
+        <div class="vs-head"><div><h3>Evergreen one-way ladder</h3><p>Every filled step stays sold as HYPE.</p></div><div class="vs-num"><div class="k">After the dump</div><div class="v" id="vsGood">–</div></div></div>
+        <canvas id="vsCanvasGood" aria-label="Evergreen's value steps up as the price climbs and holds when it dumps"></canvas>
+        <div class="vs-foot"><span><i style="background:var(--muted)"></i>Price</span><span><i style="background:var(--mint)"></i>Your value</span></div>
       </div>
     </div>
-  </div>
+  </div></section>
 
-  <div class="stat-strip">
-    <div><div class="k">Beat holding</div><div class="v g"><span data-count="23">23</span> of 25</div><div class="s">real Elysium memecoins, backtested</div></div>
-    <div><div class="k">Average edge</div><div class="v g" data-count="148" data-pre="+" data-suf="%">+148%</div><div class="s">over just holding the coin</div></div>
-    <div><div class="k">Protocol fee</div><div class="v">0%</div><div class="s">every fee stays with you</div></div>
-    <div><div class="k">Custody</div><div class="v">Yours</div><div class="s">each ladder is an NFT you hold</div></div>
-  </div>
-
-  <section class="block">
-    <div class="sec-head"><div><h2>How it works</h2><p>Three steps. No order books, no bots of your own, no one holding your coins.</p></div></div>
-    <div class="steps">
+  <!-- How it works -->
+  <section class="sect" id="how"><div class="wrap">
+    <div class="sect-head" data-reveal>
+      <span class="kicker"><span class="ix">02</span>How it works</span>
+      <h2>Three steps. <span class="serif">No babysitting.</span></h2>
+      <p>No order books, no bots of your own, and no one else ever holds your coins.</p>
+    </div>
+    <div class="steps" data-reveal>
       <div class="step">
-        <svg viewBox="0 0 300 92" aria-hidden="true">
-          <rect x="10" y="22" width="280" height="48" rx="10" fill="none" stroke="var(--line-2)"/>
-          <circle cx="40" cy="46" r="12" fill="var(--mint)"/><circle cx="56" cy="46" r="12" fill="var(--leaf-2)" stroke="var(--panel)" stroke-width="3"/>
-          <rect x="80" y="38" width="110" height="7" rx="3.5" fill="var(--text)" opacity=".8"/><rect x="80" y="51" width="70" height="6" rx="3" fill="var(--faint)"/>
-          <rect x="226" y="36" width="52" height="20" rx="6" fill="var(--mint-soft)" stroke="var(--mint-line)"/><text x="252" y="50" text-anchor="middle" font-size="10" font-family="JetBrains Mono" fill="var(--mint)">v4</text>
+        <div class="n">STEP 01</div><h4>Pick your coin's pool</h4><p>Any Uniswap v4 pool on Elysium, including launchpad pools paired with native HYPE.</p>
+        <svg viewBox="0 0 360 150" aria-hidden="true">
+          <rect x="40" y="20" width="280" height="30" rx="9" fill="rgba(255,255,255,.02)" stroke="var(--line)"/>
+          <rect x="40" y="100" width="280" height="30" rx="9" fill="rgba(255,255,255,.02)" stroke="var(--line)"/>
+          <rect x="60" y="32" width="70" height="6" rx="3" fill="var(--faint)" opacity=".5"/><rect x="60" y="112" width="90" height="6" rx="3" fill="var(--faint)" opacity=".5"/>
+          <rect x="30" y="56" width="300" height="38" rx="11" fill="rgba(151,252,228,.06)" stroke="var(--mint-line)"/>
+          <circle cx="56" cy="75" r="10" fill="#ed7088"/><circle cx="70" cy="75" r="10" fill="var(--mint)" stroke="#0a100f" stroke-width="3"/>
+          <rect x="92" y="68" width="92" height="7" rx="3.5" fill="var(--text)" opacity=".85"/><rect x="92" y="80" width="54" height="5" rx="2.5" fill="var(--faint)"/>
+          <rect x="270" y="65" width="46" height="20" rx="10" fill="rgba(151,252,228,.1)"/><text x="293" y="79" text-anchor="middle" font-size="10.5" font-family="Geist Mono, monospace" fill="var(--mint)">v4</text>
         </svg>
-        <div class="n">01</div><h4>Pick your coin's pool</h4><p>Any Uniswap v4 pool on Elysium, including launchpad pools paired with native HYPE.</p>
       </div>
       <div class="step">
-        <svg viewBox="0 0 300 92" aria-hidden="true">
-          <line x1="10" y1="84" x2="290" y2="84" stroke="var(--line-2)"/><line x1="70" y1="10" x2="70" y2="84" stroke="var(--text)" stroke-width="2"/>
-          <g fill="var(--mint)">
-            <rect x="80" y="74" width="18" height="10" rx="3"/><rect x="102" y="66" width="18" height="18" rx="3"/><rect x="124" y="58" width="18" height="26" rx="3"/><rect x="146" y="50" width="18" height="34" rx="3"/>
-            <rect x="168" y="42" width="18" height="42" rx="3"/><rect x="190" y="34" width="18" height="50" rx="3"/><rect x="212" y="26" width="18" height="58" rx="3"/><rect x="234" y="18" width="18" height="66" rx="3"/><rect x="256" y="10" width="18" height="74" rx="3"/>
+        <div class="n">STEP 02</div><h4>Set a ladder above the price</h4><p>Choose how high to sell and the shape. Bid-ask sells more the higher it goes, the best fit for pumps in our tests.</p>
+        <svg viewBox="0 0 360 150" aria-hidden="true">
+          <defs><linearGradient id="s2g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#97fce4"/><stop offset="1" stop-color="#97fce4" stop-opacity=".15"/></linearGradient></defs>
+          <line x1="30" y1="128" x2="330" y2="128" stroke="var(--line-2)"/>
+          <line x1="96" y1="22" x2="96" y2="128" stroke="var(--text)" stroke-width="1.5"/>
+          <rect x="76" y="12" width="40" height="16" rx="8" fill="var(--text)"/><text x="96" y="23.5" text-anchor="middle" font-size="9.5" font-family="Geist Mono, monospace" fill="#04120f">now</text>
+          <g fill="url(#s2g)">
+            <rect x="108" y="116" width="16" height="12" rx="3"/><rect x="129" y="108" width="16" height="20" rx="3"/><rect x="150" y="100" width="16" height="28" rx="3"/><rect x="171" y="91" width="16" height="37" rx="3"/>
+            <rect x="192" y="82" width="16" height="46" rx="3"/><rect x="213" y="72" width="16" height="56" rx="3"/><rect x="234" y="62" width="16" height="66" rx="3"/><rect x="255" y="51" width="16" height="77" rx="3"/>
+            <rect x="276" y="40" width="16" height="88" rx="3"/><rect x="297" y="28" width="16" height="100" rx="3"/>
           </g>
+          <text x="314" y="20" text-anchor="end" font-size="10" font-family="Geist Mono, monospace" fill="var(--faint)">×10</text>
         </svg>
-        <div class="n">02</div><h4>Set a ladder above the price</h4><p>Choose how high to sell and the shape. Bid-ask sells more the higher it goes, the best fit for pumps in our tests.</p>
       </div>
       <div class="step">
-        <svg viewBox="0 0 300 92" aria-hidden="true">
-          <polyline points="10,80 50,74 90,52 130,30 160,14 190,40 230,70 290,76" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>
-          <g fill="var(--c-ladder)"><rect x="96" y="44" width="18" height="10" rx="3"/><rect x="122" y="28" width="18" height="10" rx="3"/><rect x="150" y="12" width="18" height="10" rx="3"/></g>
-          <text x="196" y="22" font-size="11" font-family="JetBrains Mono" fill="var(--mint)">+HYPE locked</text>
+        <div class="n">STEP 03</div><h4>Each filled step locks in</h4><p>When the price runs through a step, it's pulled out as HYPE within seconds. The dump can't take it back.</p>
+        <svg viewBox="0 0 360 150" aria-hidden="true">
+          <g stroke="var(--line)" stroke-dasharray="3 4"><line x1="30" y1="96" x2="330" y2="96"/><line x1="30" y1="72" x2="330" y2="72"/><line x1="30" y1="48" x2="330" y2="48"/></g>
+          <path d="M30 124 C70 122 90 118 110 100 S150 50 180 32 S220 70 240 100 S300 124 330 122" fill="none" stroke="var(--text)" stroke-width="1.8"/>
+          <g fill="var(--mint)"><rect x="112" y="90" width="44" height="12" rx="6"/><rect x="140" y="66" width="44" height="12" rx="6"/><rect x="168" y="42" width="44" height="12" rx="6"/></g>
+          <g stroke="#04120f" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M129 96l3 3 5-5"/><path d="M157 72l3 3 5-5"/><path d="M185 48l3 3 5-5"/></g>
+          <text x="226" y="36" font-size="10.5" font-family="Geist Mono, monospace" fill="var(--mint)">+HYPE locked</text>
         </svg>
-        <div class="n">03</div><h4>Each filled step locks in</h4><p>When the price runs through a step, it's pulled out of the pool as HYPE within seconds. The dump can't take it back.</p>
       </div>
     </div>
-  </section>
+  </div></section>
 
-  <section class="block">
-    <div class="sec-head"><div><h2>Three ways to use it</h2><p>Same ladder, pointed where you need it.</p></div></div>
-    <div class="uses">
-      <a class="use" href="build.html"><span class="ic">📈</span><h4>Sell the pump</h4><p>Hold a memecoin? Ladder it up to 10× and take profit step by step on the way up.</p><span class="go">Build a sell ladder →</span></a>
-      <a class="use" href="build.html"><span class="ic">🪂</span><h4>Buy the dip</h4><p>Hold HYPE? Ladder it below the price and buy a coin you like as it falls, at prices you chose.</p><span class="go">Build a buy ladder →</span></a>
-      <a class="use" href="rewards.html"><span class="ic">🌲</span><h4>Earn rewards</h4><p>Projects pay for liquidity near the price. Stake EVG to boost your share up to 2×.</p><span class="go">How rewards work →</span></a>
+  <!-- Backtest -->
+  <section class="sect" id="proof"><div class="wrap">
+    <div class="bt" data-reveal>
+      <div>
+        <span class="kicker"><span class="ix">03</span>Backtest</span>
+        <div class="bt-big"><span id="btWins">23</span><span class="of">/<span id="btCoins">25</span></span></div>
+        <p class="bt-lead">Random Elysium memecoins with real first-day trading, every swap replayed. The one-way ladder beat holding in <b id="btWins2">23</b> of them. Classic two-way liquidity beat holding in none.</p>
+        <a class="btn ghost" href="results.html">Replay every coin <span class="arr" aria-hidden="true">→</span></a>
+      </div>
+      <div class="bt-chart">
+        <div class="head"><span><b>Edge over holding</b>, per coin</span><span>median <b id="btMedian">+65%</b> · mean <b id="btMean">+148%</b></span></div>
+        <div class="bt-bars" id="btBars"></div>
+        <div class="axis"><span>best</span><span>Hover a bar · click to replay that coin</span><span>worst</span></div>
+      </div>
     </div>
-  </section>
+  </div></section>
 
-  <section class="block">
-    <div class="sec-head"><div><h2>25 real coins, replayed</h2><p>Random Elysium memecoins with real first-day trading. <span class="legend" style="display:inline-flex;margin:0 0 0 6px"><span><i class="line" style="background:var(--c-ladder)"></i>Ladder</span><span><i class="dash" style="color:var(--c-hold)"></i>Holding</span></span></p></div><a class="btn ghost small" href="results.html"><span id="sparkSum">23 of 25 beat holding</span> →</a></div>
-    <div class="spark-grid" id="sparks"></div>
-  </section>
-
-  <section class="block">
-    <div class="sec-head"><div><h2>Questions</h2></div></div>
-    <details><summary>Is this liquidity pool management?</summary><p>Yes. Your coins sit as real liquidity in the coin's Uniswap v4 pool, shaped the way you choose. The difference is one-way mode: once the price passes a step, Evergreen pulls it out so it can't trade back. That's how it keeps the profit instead of handing it back on the dump.</p></details>
-    <details><summary>Why one-way?</summary><p>Normal liquidity sells on the way up and buys back on the way down, so after a pump and dump it ends where it started. In our backtest that's the difference between beating holding in 0 of 25 coins and 23 of 25.</p></details>
-    <details><summary>Who locks in filled steps?</summary><p>Anyone. Evergreen runs a keeper bot that checks every couple of seconds, and you can press the button yourself. It can't hurt you: it only executes your own step at your own price.</p></details>
-    <details><summary>Who holds my funds?</summary><p>Your ladder sits in the Uniswap pool under your NFT. Only the NFT's owner can withdraw or close it. Evergreen takes no fee.</p></details>
-    <details><summary>Is it audited?</summary><p>Not yet. Evergreen launches on Elysium mainnet after a security audit. Until then, this site is a preview.</p></details>
-  </section>
-
-  <section class="block">
-    <div class="cta-band">
-      <div><h3>Try the ladder builder</h3><p>Drag the what-if slider to see what a pump would lock in for you.</p></div>
-      <a class="btn lg" href="build.html">Open the builder</a>
+  <!-- Use cases -->
+  <section class="sect" id="use"><div class="wrap">
+    <div class="sect-head" data-reveal>
+      <span class="kicker"><span class="ix">04</span>Use cases</span>
+      <h2>One ladder. <span class="serif">Three jobs.</span></h2>
     </div>
-  </section>
+    <div class="uses" data-reveal>
+      <a class="use" href="build.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><h4>Sell the pump</h4><p>Hold a memecoin? Ladder it up to 10× and take profit step by step on the way up.</p><span class="go">Build a sell ladder <span class="arr">→</span></span></a>
+      <a class="use" href="build.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/></svg></span><h4>Buy the dip</h4><p>Hold HYPE? Ladder it below the price and buy a coin you like as it falls, at prices you chose.</p><span class="go">Build a buy ladder <span class="arr">→</span></span></a>
+      <a class="use" href="rewards.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 15.6 6.6 18.5l1.2-6L3.3 8.3l6.1-.7z"/></svg></span><h4>Earn rewards</h4><p>Projects pay for liquidity near the price. Stake EVG to boost your share up to 2×.</p><span class="go">How rewards work <span class="arr">→</span></span></a>
+    </div>
+  </div></section>
 
-</div></main>
+  <!-- Principles -->
+  <section class="sect" id="trust"><div class="wrap">
+    <div class="sect-head" data-reveal>
+      <span class="kicker"><span class="ix">05</span>Principles</span>
+      <h2>Built to be <span class="serif">trusted</span>, not just used.</h2>
+    </div>
+    <div class="principles" data-reveal>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h4>Non-custodial</h4><p>Your ladder sits in the Uniswap pool under an NFT you hold. Only you can withdraw or close it.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg><h4>Zero protocol fee</h4><p>Every trading fee your ladder earns stays with you. Evergreen takes nothing.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><h4>Open source</h4><p>Contracts, keeper, backtest and data are public. Check the work yourself.</p></div>
+      <div class="principle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h4>Audit first</h4><p>Mainnet launches only after an independent security audit. Until then, this is a preview.</p><span class="tag a">Audit pending</span></div>
+    </div>
+    <div class="stack-row" data-reveal><span>Built on</span><b>Uniswap v4</b><span>·</span><b>Elysium</b><span>·</span><b>HYPE</b></div>
+  </div></section>
+
+  <!-- FAQ -->
+  <section class="sect" id="faq"><div class="wrap">
+    <div class="faq" data-reveal>
+      <div class="sect-head"><span class="kicker"><span class="ix">06</span>FAQ</span><h2>Questions, <span class="serif">answered.</span></h2><p>The short version. The <a href="docs.html">docs</a> cover ladders, locking and rewards in depth.</p></div>
+      <div>
+        <details><summary>Is this liquidity pool management?</summary><p>Yes. Your coins sit as real liquidity in the coin's Uniswap v4 pool, shaped the way you choose. The difference is one-way mode: once the price passes a step, Evergreen pulls it out so it can't trade back. That's how it keeps the profit instead of handing it back on the dump.</p></details>
+        <details><summary>Why one-way?</summary><p>Normal liquidity sells on the way up and buys back on the way down, so after a pump and dump it ends where it started. In our backtest that's the difference between beating holding in 0 of 25 coins and 23 of 25.</p></details>
+        <details><summary>Who locks in filled steps?</summary><p>Anyone. Evergreen runs a keeper bot that checks every couple of seconds, and you can press the button yourself. It can't hurt you: it only executes your own step at your own price.</p></details>
+        <details><summary>Who holds my funds?</summary><p>Your ladder sits in the Uniswap pool under your NFT. Only the NFT's owner can withdraw or close it. Evergreen takes no fee.</p></details>
+        <details><summary>Is it audited?</summary><p>Not yet. Evergreen launches on Elysium mainnet after a security audit. Until then, this site is a preview.</p></details>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- Finale -->
+  <section><div class="wrap">
+    <div class="finale" data-reveal>
+      <div class="finale-art" aria-hidden="true" id="finaleArt"></div>
+      <h2>The next pump is coming. <span class="serif">Be ready.</span></h2>
+      <p>Shape a ladder in under a minute and see exactly what a pump would lock in for you.</p>
+      <div class="cta-row"><a class="btn lg" href="build.html">Open the builder <span class="arr" aria-hidden="true">→</span></a><a class="btn lg ghost" href="docs.html">Read the docs</a></div>
+    </div>
+  </div></section>
+
+</main>
 <script src="home.js"></script>
 <script type="module" src="app.js"></script>
 </body>
